@@ -343,6 +343,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       
       this.bindEvents();
+      this.bindMobileEvents();
       this.render();
       
       // 自动聚焦输入框
@@ -391,6 +392,107 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     /**
+     * 绑定移动端特定事件
+     */
+    bindMobileEvents() {
+      // 监听窗口大小变化，处理键盘弹出/收起
+      let initialViewportHeight = window.innerHeight;
+      let isKeyboardOpen = false;
+      
+      window.addEventListener('resize', debounce(() => {
+        const currentHeight = window.innerHeight;
+        const heightDifference = initialViewportHeight - currentHeight;
+        
+        // 如果高度减少超过150px，可能是键盘弹出
+        if (heightDifference > 150 && !isKeyboardOpen) {
+          isKeyboardOpen = true;
+          document.body.classList.add('keyboard-open');
+          this.handleKeyboardOpen();
+        } 
+        // 如果高度恢复，键盘收起
+        else if (heightDifference < 50 && isKeyboardOpen) {
+          isKeyboardOpen = false;
+          document.body.classList.remove('keyboard-open');
+          this.handleKeyboardClose();
+        }
+      }, 100));
+      
+      // 监听设备方向变化
+      window.addEventListener('orientationchange', () => {
+        // 延迟更新，等待方向变化完成
+        setTimeout(() => {
+          initialViewportHeight = window.innerHeight;
+          this.handleOrientationChange();
+        }, 300);
+      });
+      
+      // 输入框聚焦时的处理
+      this.elements.taskInput.addEventListener('focus', () => {
+        setTimeout(() => {
+          // 确保输入框在视窗中可见
+          this.elements.taskInput.scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'center' 
+          });
+        }, 300);
+      });
+      
+      // 监听触摸事件，处理输入框外点击
+      document.addEventListener('touchstart', (e) => {
+        // 如果点击的不是输入框或其父元素，取消焦点
+        if (!this.elements.taskInput.contains(e.target) && 
+            !this.elements.addTaskBtn.contains(e.target)) {
+          // 延迟失焦，避免与点击事件冲突
+          setTimeout(() => {
+            if (document.activeElement === this.elements.taskInput && 
+                this.elements.taskInput.value.trim() === '') {
+              this.elements.taskInput.blur();
+            }
+          }, 100);
+        }
+      });
+    }
+    
+    /**
+     * 处理键盘弹出
+     */
+    handleKeyboardOpen() {
+      // 滚动到输入框
+      setTimeout(() => {
+        this.elements.taskInput.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'start' 
+        });
+      }, 100);
+    }
+    
+    /**
+     * 处理键盘收起
+     */
+    handleKeyboardClose() {
+      // 恢复正常滚动位置
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    
+    /**
+     * 处理设备方向变化
+     */
+    handleOrientationChange() {
+      // 重新渲染以适应新的屏幕尺寸
+      this.render();
+      
+      // 如果输入框有焦点，重新滚动到可见位置
+      if (document.activeElement === this.elements.taskInput) {
+        setTimeout(() => {
+          this.elements.taskInput.scrollIntoView({ 
+            behavior: 'smooth', 
+            block: 'center' 
+          });
+        }, 100);
+      }
+    }
+    
+    /**
      * 处理添加任务
      */
     handleAddTask() {
@@ -402,8 +504,22 @@ document.addEventListener('DOMContentLoaded', function() {
         this.elements.taskInput.value = '';
         this.render();
         
+        // 添加动画效果
+        const newTaskElement = this.elements.activeTaskList.firstChild;
+        if (newTaskElement) {
+          newTaskElement.classList.add('task-adding');
+          setTimeout(() => {
+            newTaskElement.classList.remove('task-adding');
+          }, 300);
+        }
+        
         // 重新聚焦输入框
         this.elements.taskInput.focus();
+        
+        // 触觉反馈 (移动设备)
+        if ('vibrate' in navigator) {
+          navigator.vibrate(20);
+        }
       }
     }
     
@@ -430,7 +546,24 @@ document.addEventListener('DOMContentLoaded', function() {
     handleToggleTask(taskId) {
       const task = this.taskManager.toggleTask(taskId);
       if (task) {
-        this.render();
+        // 找到对应的任务元素并添加动画
+        const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+        if (taskElement) {
+          const animationClass = task.completed ? 'task-completing' : 'task-uncompleting';
+          taskElement.classList.add(animationClass);
+          
+          setTimeout(() => {
+            taskElement.classList.remove(animationClass);
+            this.render();
+          }, 300);
+          
+          // 触觉反馈
+          if ('vibrate' in navigator) {
+            navigator.vibrate(task.completed ? 30 : 20);
+          }
+        } else {
+          this.render();
+        }
       }
     }
     
@@ -439,8 +572,28 @@ document.addEventListener('DOMContentLoaded', function() {
      * @param {string} taskId - 任务ID
      */
     handleDeleteTask(taskId) {
-      if (this.taskManager.deleteTask(taskId)) {
-        this.render();
+      const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+      
+      if (taskElement) {
+        // 添加删除动画
+        taskElement.classList.add('task-removing');
+        
+        // 触觉反馈
+        if ('vibrate' in navigator) {
+          navigator.vibrate(50);
+        }
+        
+        // 延迟删除，等待动画完成
+        setTimeout(() => {
+          if (this.taskManager.deleteTask(taskId)) {
+            this.render();
+          }
+        }, 300);
+      } else {
+        // 如果找不到元素，直接删除
+        if (this.taskManager.deleteTask(taskId)) {
+          this.render();
+        }
       }
     }
     
@@ -513,14 +666,12 @@ document.addEventListener('DOMContentLoaded', function() {
      * @returns {Element} 任务元素
      */
     createTaskElement(task, isCompleted = false) {
-      // 这里创建基本的任务元素结构
-      // 完整的任务元素创建逻辑将在后续的任务中实现
       const li = createElement('li', {
         className: `task-item ${isCompleted ? 'completed' : ''}`,
         dataset: { taskId: task.id }
       });
       
-      // 基本的任务显示
+      // 增强的任务显示结构，支持滑动操作
       li.innerHTML = `
         <div class="task-content">
           <label class="task-checkbox-label">
@@ -534,21 +685,179 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="task-meta">
           <span class="task-time">${formatDateTime(isCompleted ? task.completedAt : task.createdAt)}</span>
         </div>
+        <div class="task-swipe-actions">
+          <button class="swipe-delete-btn" aria-label="删除任务">🗑️</button>
+        </div>
       `;
       
-      // 绑定事件
+      // 绑定基本事件
       const checkbox = li.querySelector('.task-checkbox');
       const deleteBtn = li.querySelector('.task-delete-btn');
+      const swipeDeleteBtn = li.querySelector('.swipe-delete-btn');
       
       checkbox.addEventListener('change', () => {
         this.handleToggleTask(task.id);
       });
       
-      deleteBtn.addEventListener('click', () => {
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         this.handleDeleteTask(task.id);
       });
       
+      swipeDeleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.handleDeleteTask(task.id);
+      });
+      
+      // 绑定触摸事件
+      this.bindTouchEvents(li, task.id);
+      
       return li;
+    }
+    
+    /**
+     * 绑定触摸事件
+     * @param {Element} element - 任务元素
+     * @param {string} taskId - 任务ID
+     */
+    bindTouchEvents(element, taskId) {
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchStartTime = 0;
+      let isSwipeActive = false;
+      let longPressTimer = null;
+      
+      // 触摸开始
+      element.addEventListener('touchstart', (e) => {
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        touchStartTime = Date.now();
+        isSwipeActive = false;
+        
+        // 长按定时器
+        longPressTimer = setTimeout(() => {
+          if (!isSwipeActive) {
+            element.classList.add('long-press');
+            // 触觉反馈 (iOS)
+            if ('vibrate' in navigator) {
+              navigator.vibrate(50);
+            }
+          }
+        }, 500);
+      });
+      
+      // 触摸移动
+      element.addEventListener('touchmove', (e) => {
+        if (!touchStartX) return;
+        
+        const touch = e.touches[0];
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        
+        // 判断是否为水平滑动
+        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
+          isSwipeActive = true;
+          clearTimeout(longPressTimer);
+          element.classList.remove('long-press');
+          
+          // 防止页面滚动
+          e.preventDefault();
+          
+          // 添加滑动状态
+          element.classList.add('swiping');
+          
+          // 限制滑动距离
+          const maxSwipe = 80;
+          const boundedDelta = Math.max(-maxSwipe, Math.min(maxSwipe, deltaX));
+          
+          if (boundedDelta < -20) {
+            element.classList.add('swipe-left');
+            element.classList.remove('swipe-right');
+          } else if (boundedDelta > 20) {
+            element.classList.add('swipe-right');
+            element.classList.remove('swipe-left');
+          } else {
+            element.classList.remove('swipe-left', 'swipe-right');
+          }
+          
+          // 应用变换
+          element.style.transform = `translateX(${boundedDelta}px)`;
+        }
+      });
+      
+      // 触摸结束
+      element.addEventListener('touchend', (e) => {
+        clearTimeout(longPressTimer);
+        element.classList.remove('long-press', 'swiping');
+        
+        if (isSwipeActive) {
+          const touch = e.changedTouches[0];
+          const deltaX = touch.clientX - touchStartX;
+          const touchDuration = Date.now() - touchStartTime;
+          
+          // 判断滑动操作
+          if (Math.abs(deltaX) > 40 || (Math.abs(deltaX) > 20 && touchDuration < 300)) {
+            if (deltaX < -40) {
+              // 左滑删除
+              this.handleSwipeDelete(element, taskId);
+            } else {
+              // 右滑完成/取消完成
+              this.handleToggleTask(taskId);
+              this.resetSwipeState(element);
+            }
+          } else {
+            // 未达到滑动阈值，重置状态
+            this.resetSwipeState(element);
+          }
+        }
+        
+        // 重置状态
+        touchStartX = 0;
+        touchStartY = 0;
+        touchStartTime = 0;
+        isSwipeActive = false;
+      });
+      
+      // 触摸取消
+      element.addEventListener('touchcancel', () => {
+        clearTimeout(longPressTimer);
+        element.classList.remove('long-press', 'swiping');
+        this.resetSwipeState(element);
+        
+        touchStartX = 0;
+        touchStartY = 0;
+        touchStartTime = 0;
+        isSwipeActive = false;
+      });
+    }
+    
+    /**
+     * 处理滑动删除
+     * @param {Element} element - 任务元素
+     * @param {string} taskId - 任务ID
+     */
+    handleSwipeDelete(element, taskId) {
+      // 添加删除动画
+      element.style.transform = 'translateX(-100%)';
+      element.style.opacity = '0';
+      element.style.transition = 'all var(--duration-normal) var(--ease-out)';
+      
+      // 延迟删除以显示动画
+      setTimeout(() => {
+        this.handleDeleteTask(taskId);
+      }, 300);
+    }
+    
+    /**
+     * 重置滑动状态
+     * @param {Element} element - 任务元素
+     */
+    resetSwipeState(element) {
+      element.classList.remove('swipe-left', 'swipe-right');
+      element.style.transform = '';
+      element.style.transition = '';
+      element.style.opacity = '';
     }
     
     /**

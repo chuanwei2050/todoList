@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>移动端响应式测试</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .screen-size {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+        }
+        .breakpoint-info {
+            background: #f0f0f0;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        /* 响应式测试样式 */
+        .responsive-test {
+            background: #e3f2fd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        /* 断点显示 */
+        .responsive-test::before {
+            content: "未知断点";
+            display: block;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        @media (max-width: 320px) {
+            .responsive-test { background: #ffebee; }
+            .responsive-test::before { content: "极小屏幕 (≤320px)"; }
+        }
+        
+        @media (min-width: 321px) and (max-width: 480px) {
+            .responsive-test { background: #fff3e0; }
+            .responsive-test::before { content: "小屏手机 (321px-480px)"; }
+        }
+        
+        @media (min-width: 481px) and (max-width: 768px) {
+            .responsive-test { background: #f3e5f5; }
+            .responsive-test::before { content: "大屏手机/小平板 (481px-768px)"; }
+        }
+        
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .responsive-test { background: #e8f5e8; }
+            .responsive-test::before { content: "平板 (769px-1024px)"; }
+        }
+        
+        @media (min-width: 1025px) {
+            .responsive-test { background: #e1f5fe; }
+            .responsive-test::before { content: "桌面 (≥1025px)"; }
+        }
+        
+        .touch-test {
+            background: #2563eb;
+            color: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            text-align: center;
+            user-select: none;
+        }
+        
+        @media (pointer: coarse) {
+            .touch-test::after {
+                content: " (触摸设备)";
+            }
+        }
+        
+        @media (hover: hover) {
+            .touch-test:hover {
+                background: #1d4ed8;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>移动端响应式设计测试</h1>
+        
+        <div class="test-section">
+            <h2>当前屏幕信息</h2>
+            <div class="screen-size">
+                屏幕宽度: <span id="screen-width">--</span>px<br>
+                视窗宽度: <span id="viewport-width">--</span>px<br>
+                设备像素比: <span id="device-ratio">--</span>
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>响应式断点测试</h2>
+            <div class="responsive-test">
+                当前断点显示
+            </div>
+        </div>
+        
+        <div class="test-section">
+            <h2>触摸交互测试</h2>
+            <div class="touch-test" id="touchTest">
+                点击/触摸测试区域
+            </div>
+            <div id="touchEvents"></div>
+        </div>
+        
+        <div class="test-section">
+            <h2>功能测试链接</h2>
+            <a href="index.html" style="display: block; padding: 15px; background: #2563eb; color: white; text-decoration: none; border-radius: 8px; text-align: center; margin: 10px 0;">
+                打开待办事项应用
+            </a>
+        </div>
+    </div>
+    
+    <script>
+        function updateScreenInfo() {
+            document.getElementById('screen-width').textContent = screen.width;
+            document.getElementById('viewport-width').textContent = window.innerWidth;
+            document.getElementById('device-ratio').textContent = window.devicePixelRatio;
+        }
+        
+        function setupTouchTest() {
+            const touchTest = document.getElementById('touchTest');
+            const touchEvents = document.getElementById('touchEvents');
+            let events = [];
+            
+            function addEvent(type) {
+                const time = new Date().toLocaleTimeString();
+                events.unshift(`${time}: ${type}`);
+                if (events.length > 5) events.pop();
+                touchEvents.innerHTML = events.map(e => `<div>${e}</div>`).join('');
+            }
+            
+            touchTest.addEventListener('touchstart', () => addEvent('触摸开始'));
+            touchTest.addEventListener('touchmove', () => addEvent('触摸移动'));
+            touchTest.addEventListener('touchend', () => addEvent('触摸结束'));
+            touchTest.addEventListener('click', () => addEvent('点击'));
+            touchTest.addEventListener('mousedown', () => addEvent('鼠标按下'));
+            touchTest.addEventListener('mouseup', () => addEvent('鼠标释放'));
+        }
+        
+        updateScreenInfo();
+        setupTouchTest();
+        
+        window.addEventListener('resize', updateScreenInfo);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(updateScreenInfo, 300);
+        });
+    </script>
+</body>
+</html>

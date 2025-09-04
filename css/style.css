@@ -86,11 +86,17 @@
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   
-  /* 断点 */
-  --breakpoint-sm: 640px;
-  --breakpoint-md: 768px;
-  --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
+  /* 断点 - 针对移动端优化 */
+  --breakpoint-xs: 320px;   /* 小屏手机 */
+  --breakpoint-sm: 480px;   /* 大屏手机 */ 
+  --breakpoint-md: 768px;   /* 平板 */
+  --breakpoint-lg: 1024px;  /* 桌面 */
+  --breakpoint-xl: 1280px;  /* 大屏桌面 */
+  
+  /* 移动端专用变量 */
+  --touch-target-min: 44px;  /* iOS/Android 最小触摸区域 */
+  --mobile-padding: 16px;    /* 移动端边距 */
+  --mobile-gap: 12px;        /* 移动端间距 */
 }
 
 /* ===== 基础样式重置 ===== */
@@ -259,6 +265,319 @@ body {
   padding: 0;
 }
 
+/* ===== 任务项样式 ===== */
+.task-item {
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.task-item:last-child {
+  border-bottom: none;
+}
+
+.task-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  min-height: 60px; /* 确保足够的触摸区域 */
+}
+
+.task-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  cursor: pointer;
+  min-height: var(--touch-target-min);
+  padding: var(--space-1) 0;
+}
+
+.task-checkbox {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-checkbox:checked {
+  background: var(--success-color);
+  border-color: var(--success-color);
+}
+
+.task-checkbox:checked::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.task-text {
+  flex: 1;
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  word-wrap: break-word;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-item.completed .task-text {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.task-delete-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  padding: var(--space-1);
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-base);
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-delete-btn:hover {
+  background: var(--danger-light);
+  color: var(--danger-color);
+}
+
+.task-meta {
+  padding: 0 var(--space-6) var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.task-time {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+/* 已完成任务的特殊样式 */
+.completed-tasks .task-item {
+  opacity: 0.7;
+  background: var(--gray-50);
+  transition: opacity var(--duration-normal) var(--ease-out);
+}
+
+.completed-tasks .task-item:hover {
+  opacity: 1;
+}
+
+/* ===== 动画增强 ===== */
+
+/* 任务添加动画 */
+.task-item.task-adding {
+  animation: slideInDown var(--duration-normal) var(--ease-out);
+  transform-origin: top;
+}
+
+@keyframes slideInDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scaleY(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+/* 任务删除动画 */
+.task-item.task-removing {
+  animation: slideOutRight var(--duration-normal) var(--ease-out) forwards;
+}
+
+@keyframes slideOutRight {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scaleY(1);
+    max-height: 200px;
+  }
+  50% {
+    opacity: 0;
+    transform: translateX(100%) scaleY(1);
+    max-height: 200px;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100%) scaleY(0);
+    max-height: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+  }
+}
+
+/* 任务完成状态切换动画 */
+.task-item.task-completing {
+  animation: taskComplete var(--duration-normal) var(--ease-out);
+}
+
+.task-item.task-uncompleting {
+  animation: taskUncomplete var(--duration-normal) var(--ease-out);
+}
+
+@keyframes taskComplete {
+  0% {
+    background-color: var(--bg-primary);
+  }
+  50% {
+    background-color: var(--success-light);
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: var(--gray-50);
+    transform: scale(1);
+  }
+}
+
+@keyframes taskUncomplete {
+  0% {
+    background-color: var(--gray-50);
+  }
+  50% {
+    background-color: var(--primary-light);
+    transform: scale(1.02);
+  }
+  100% {
+    background-color: var(--bg-primary);
+    transform: scale(1);
+  }
+}
+
+/* 复选框动画 */
+.task-checkbox {
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-checkbox:checked {
+  animation: checkboxPop var(--duration-fast) var(--ease-out);
+}
+
+@keyframes checkboxPop {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 按钮触摸反馈增强 */
+.add-task-btn,
+.task-delete-btn,
+.clear-completed-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.add-task-btn::after,
+.task-delete-btn::after,
+.clear-completed-btn::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: width var(--duration-normal) var(--ease-out),
+              height var(--duration-normal) var(--ease-out);
+}
+
+.add-task-btn:active::after,
+.task-delete-btn:active::after,
+.clear-completed-btn:active::after {
+  width: 120%;
+  height: 120%;
+}
+
+/* 输入框聚焦动画 */
+.task-input {
+  position: relative;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-input:focus {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+}
+
+/* 长按反馈增强 */
+.task-item.long-press {
+  animation: longPressWave 0.6s var(--ease-out);
+  background-color: var(--primary-light);
+}
+
+@keyframes longPressWave {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(37, 99, 235, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+/* 滑动操作反馈优化 */
+.task-item.swiping {
+  z-index: 10;
+  box-shadow: var(--shadow-md);
+}
+
+.task-swipe-actions {
+  transition: opacity var(--duration-fast) var(--ease-out),
+              background-color var(--duration-fast) var(--ease-out);
+}
+
+.task-item.swipe-left .task-swipe-actions {
+  background: linear-gradient(90deg, var(--danger-color), #dc2626);
+}
+
+/* 加载状态动画 */
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--gray-300);
+  border-top: 2px solid var(--primary-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
 /* ===== 空状态样式 ===== */
 .empty-state {
   padding: var(--space-12) var(--space-6);
@@ -356,11 +675,136 @@ body {
   font-weight: var(--font-weight-medium);
 }
 
-/* ===== 响应式设计 ===== */
-@media (max-width: 640px) {
+/* ===== 响应式设计 - 移动端优先 ===== */
+
+/* 极小屏幕设备 (320px 及以下) */
+@media (max-width: 320px) {
+  .app-container {
+    padding: var(--space-2);
+    gap: var(--space-3);
+    min-width: 320px; /* 防止内容过窄 */
+  }
+  
+  /* 任务项紧凑布局 */
+  .task-content {
+    padding: var(--space-3);
+    min-height: 50px;
+  }
+  
+  .task-checkbox-label {
+    gap: var(--space-2);
+  }
+  
+  .task-checkbox {
+    width: 16px;
+    height: 16px;
+  }
+  
+  .task-text {
+    font-size: var(--font-size-sm);
+  }
+  
+  .task-delete-btn {
+    font-size: var(--font-size-base);
+    min-height: 36px;
+    min-width: 36px;
+  }
+  
+  .task-meta {
+    padding: 0 var(--space-3) var(--space-1);
+  }
+  
+  .app-header {
+    padding: var(--space-4) 0;
+  }
+  
+  .app-title {
+    font-size: var(--font-size-xl);
+    margin-bottom: var(--space-1);
+  }
+  
+  .app-subtitle {
+    font-size: var(--font-size-sm);
+  }
+  
+  .task-input-section {
+    padding: var(--space-3);
+  }
+  
+  .task-input-container {
+    gap: var(--space-2);
+  }
+  
+  .task-input {
+    font-size: var(--font-size-sm);
+    padding: var(--space-2) var(--space-3);
+    min-height: var(--touch-target-min);
+  }
+  
+  .add-task-btn {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    font-size: var(--font-size-base);
+    flex-shrink: 0;
+  }
+  
+  .task-list-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    font-size: var(--font-size-sm);
+  }
+  
+  .task-count {
+    align-self: flex-end;
+    font-size: var(--font-size-xs);
+  }
+  
+  .empty-state {
+    padding: var(--space-6) var(--space-3);
+  }
+  
+  .empty-message {
+    font-size: var(--font-size-base);
+  }
+  
+  .empty-hint {
+    font-size: var(--font-size-xs);
+  }
+  
+  .footer-text {
+    font-size: var(--font-size-xs);
+    padding: 0 var(--space-2);
+  }
+  
+  .footer-text kbd {
+    display: inline-block;
+    margin: 0 2px;
+  }
+}
+
+/* 小屏手机 (321px - 480px) */
+@media (min-width: 321px) and (max-width: 480px) {
   .app-container {
     padding: var(--space-3);
     gap: var(--space-4);
+  }
+  
+  /* 任务项适中布局 */
+  .task-content {
+    padding: var(--space-4);
+    min-height: 56px;
+  }
+  
+  .task-checkbox {
+    width: 18px;
+    height: 18px;
+  }
+  
+  .task-delete-btn {
+    min-height: 40px;
+    min-width: 40px;
   }
   
   .app-title {
@@ -378,11 +822,13 @@ body {
   .task-input {
     font-size: var(--font-size-base);
     padding: var(--space-3);
+    min-height: var(--touch-target-min);
   }
   
   .add-task-btn {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    flex-shrink: 0;
   }
   
   .task-list-title {
@@ -399,23 +845,49 @@ body {
   }
 }
 
-@media (max-width: 360px) {
+/* 大屏手机/小平板 (481px - 768px) */
+@media (min-width: 481px) and (max-width: 768px) {
   .app-container {
-    padding: var(--space-2);
+    padding: var(--space-4);
+    gap: var(--space-5);
+  }
+  
+  .task-input {
+    min-height: var(--touch-target-min);
+  }
+  
+  .add-task-btn {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+}
+
+/* 中等屏幕/平板 (769px - 1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-container {
+    padding: var(--space-5);
+    gap: var(--space-6);
+  }
+}
+
+/* 大屏幕优化 (1025px 及以上) */
+@media (min-width: 1025px) {
+  .app-container {
+    padding: var(--space-6) var(--space-4);
   }
   
   .task-input-section {
-    padding: var(--space-3);
+    padding: var(--space-8);
   }
   
-  .task-list-title {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
+  .task-input {
+    font-size: var(--font-size-lg);
+    padding: var(--space-4) var(--space-5);
   }
   
-  .task-count {
-    align-self: flex-end;
+  .add-task-btn {
+    width: 3rem;
+    height: 3rem;
   }
 }
 
@@ -448,4 +920,216 @@ body {
 
 *:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* ===== 触摸交互优化 ===== */
+
+/* 移动端触摸优化 */
+@media (pointer: coarse) {
+  /* 增大可点击区域 */
+  .task-checkbox-label,
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn,
+  .completed-title {
+    min-height: var(--touch-target-min);
+  }
+  
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn {
+    min-width: var(--touch-target-min);
+  }
+  
+  /* 触摸反馈 */
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn,
+  .completed-title {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  
+  .add-task-btn:active,
+  .task-delete-btn:active,
+  .clear-completed-btn:active {
+    background-color: var(--gray-300);
+    transform: scale(0.95);
+  }
+  
+  /* 任务项触摸反馈 */
+  .task-item {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  
+  .task-item:active {
+    background-color: var(--gray-50);
+  }
+  
+  /* 输入框触摸优化 */
+  .task-input {
+    -webkit-appearance: none;
+    border-radius: var(--radius-base);
+  }
+}
+
+/* 支持悬停的设备才显示悬停效果 */
+@media (hover: hover) {
+  .add-task-btn:hover,
+  .task-delete-btn:hover,
+  .clear-completed-btn:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* 禁用触摸设备的悬停效果 */
+@media (hover: none) {
+  .add-task-btn:hover,
+  .task-delete-btn:hover,
+  .clear-completed-btn:hover,
+  .completed-section:hover {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* 滑动手势支持 */
+.task-item {
+  position: relative;
+  overflow: hidden;
+}
+
+.task-item.swiping {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.task-item.swipe-left {
+  transform: translateX(-80px);
+}
+
+.task-item.swipe-right {
+  transform: translateX(80px);
+}
+
+/* 滑动操作按钮 */
+.task-swipe-actions {
+  position: absolute;
+  top: 0;
+  right: -80px;
+  width: 80px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--danger-color);
+  color: white;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.task-item.swipe-left .task-swipe-actions {
+  opacity: 1;
+}
+
+.swipe-delete-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  padding: var(--space-2);
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 长按反馈 */
+.task-item.long-press {
+  background-color: var(--primary-light);
+  transition: background-color var(--duration-normal) var(--ease-out);
+}
+
+/* 键盘弹出时的布局调整 */
+body.keyboard-open {
+  /* 固定高度，防止内容跳动 */
+  height: 100vh;
+  overflow: hidden;
+}
+
+body.keyboard-open .app-container {
+  /* 调整容器高度 */
+  min-height: auto;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+
+body.keyboard-open .app-header {
+  padding: var(--space-2) 0;
+}
+
+body.keyboard-open .app-title {
+  font-size: var(--font-size-lg);
+  margin-bottom: var(--space-1);
+}
+
+body.keyboard-open .app-subtitle {
+  display: none; /* 隐藏副标题节省空间 */
+}
+
+body.keyboard-open .app-footer {
+  display: none; /* 隐藏底部信息 */
+}
+
+body.keyboard-open .task-lists-section {
+  /* 减少任务列表区域的间距 */
+  gap: var(--space-3);
+}
+
+body.keyboard-open .empty-state {
+  padding: var(--space-4);
+}
+
+/* 横屏模式下的特殊处理 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-header {
+    padding: var(--space-2) 0;
+  }
+  
+  .app-title {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-1);
+  }
+  
+  .app-subtitle {
+    display: none;
+  }
+  
+  .task-input-section {
+    padding: var(--space-3);
+  }
+  
+  .app-footer {
+    display: none;
+  }
+  
+  .task-lists-section {
+    gap: var(--space-3);
+  }
+  
+  .empty-state {
+    padding: var(--space-4);
+  }
+  
+  /* 横屏时输入框更紧凑 */
+  .task-input {
+    padding: var(--space-2) var(--space-3);
+  }
+  
+  .add-task-btn {
+    width: 2rem;
+    height: 2rem;
+  }
 }
