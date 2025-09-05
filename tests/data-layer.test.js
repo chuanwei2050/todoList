@@ -735,7 +735,30 @@ testRunner.test('性能测试: 处理1000+任务', async () => {
   Assert.true(exportTime < 1000, '导出操作应在1秒内完成');
 });
 
-// 运行所有测试
+// 支持事件触发的测试运行
+document.addEventListener('runV1Tests', async () => {
+  // 确保所有依赖都已加载
+  if (typeof window.TodoModels === 'undefined' || 
+      typeof window.TodoStorage === 'undefined' || 
+      typeof window.TodoTaskManager === 'undefined') {
+    console.error('v1测试依赖未加载，请确保所有模块文件都已正确引入');
+    return;
+  }
+  
+  console.log('开始v1数据层测试...');
+  const success = await testRunner.run();
+  
+  if (success) {
+    console.log('🎉 所有v1测试通过！');
+  } else {
+    console.log('❌ 有v1测试失败，请检查代码');
+  }
+  
+  // 清理测试环境
+  setupTestEnvironment();
+});
+
+// 运行所有测试（保持向后兼容）
 document.addEventListener('DOMContentLoaded', async () => {
   // 确保所有依赖都已加载
   if (typeof window.TodoModels === 'undefined' || 
@@ -745,15 +768,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   
-  console.log('开始数据层测试...');
-  const success = await testRunner.run();
-  
-  if (success) {
-    console.log('🎉 所有测试通过！');
-  } else {
-    console.log('❌ 有测试失败，请检查代码');
+  // 检查是否是在测试运行器环境中
+  if (!document.getElementById('runTestsBtn')) {
+    console.log('开始数据层测试...');
+    const success = await testRunner.run();
+    
+    if (success) {
+      console.log('🎉 所有测试通过！');
+    } else {
+      console.log('❌ 有测试失败，请检查代码');
+    }
+    
+    // 清理测试环境
+    setupTestEnvironment();
   }
-  
-  // 清理测试环境
-  setupTestEnvironment();
 });

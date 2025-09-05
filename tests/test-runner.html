@@ -101,12 +101,14 @@
 <body>
     <div class="header">
         <h1>TodoList 数据层测试</h1>
-        <p>测试Task模型、TaskManager、Storage等核心功能</p>
+        <p>测试Task模型、TaskManager、Storage等核心功能 + v2数据架构测试</p>
     </div>
     
     <div class="test-output">
         <div class="test-controls">
-            <button id="runTestsBtn" class="btn">运行测试</button>
+            <button id="runTestsBtn" class="btn">运行所有测试</button>
+            <button id="runV1TestsBtn" class="btn">运行v1测试</button>
+            <button id="runV2TestsBtn" class="btn">运行v2测试</button>
             <button id="clearConsoleBtn" class="btn">清空控制台</button>
             <span id="testStatus" class="status">等待运行</span>
         </div>
@@ -116,10 +118,12 @@
     <div class="info">
         <h3>测试说明</h3>
         <ul>
-            <li><strong>Task模型测试</strong>: 验证任务创建、状态切换、文本更新、序列化等功能</li>
+            <li><strong>v1基础测试</strong>: 验证任务创建、状态切换、文本更新、序列化等原有功能</li>
+            <li><strong>v2架构测试</strong>: 验证协作功能、优先级升级、数据迁移等新功能</li>
             <li><strong>AppState测试</strong>: 验证应用状态管理、设置更新、统计信息等</li>
             <li><strong>Storage测试</strong>: 验证LocalStorage封装、数据验证、错误恢复等</li>
             <li><strong>TaskManager集成测试</strong>: 验证完整的任务管理功能、批量操作、导入导出等</li>
+            <li><strong>向后兼容性测试</strong>: 验证v1数据自动迁移到v2的功能</li>
         </ul>
         <p><strong>注意</strong>: 测试会清理localStorage中的todolist相关数据，请确保没有重要数据需要保留。</p>
     </div>
@@ -132,11 +136,14 @@
     
     <!-- 测试文件 -->
     <script src="data-layer.test.js"></script>
+    <script src="v2-data-architecture.test.js"></script>
     
     <script>
         // 重定向console输出到页面
         const consoleElement = document.getElementById('console');
         const runTestsBtn = document.getElementById('runTestsBtn');
+        const runV1TestsBtn = document.getElementById('runV1TestsBtn');
+        const runV2TestsBtn = document.getElementById('runV2TestsBtn');
         const clearConsoleBtn = document.getElementById('clearConsoleBtn');
         const testStatus = document.getElementById('testStatus');
         
@@ -177,13 +184,19 @@
         console.warn = createConsoleProxy('warn', '#ffd93d');
         console.info = createConsoleProxy('info', '#74c0fc');
         
-        // 运行测试按钮事件
-        runTestsBtn.addEventListener('click', async () => {
+        // 通用测试运行函数
+        async function runTests(testType = 'all') {
             if (isTestRunning) return;
             
             isTestRunning = true;
             runTestsBtn.disabled = true;
-            testStatus.textContent = '测试运行中...';
+            runV1TestsBtn.disabled = true;
+            runV2TestsBtn.disabled = true;
+            
+            const statusText = testType === 'all' ? '所有测试运行中...' : 
+                              testType === 'v1' ? 'v1测试运行中...' : 
+                              'v2测试运行中...';
+            testStatus.textContent = statusText;
             testStatus.className = 'status running';
             
             // 清空控制台
@@ -197,32 +210,72 @@
                     throw new Error('测试依赖未加载完成');
                 }
                 
-                console.log('开始运行数据层测试...');
+                let totalPassed = 0;
+                let totalFailed = 0;
                 
-                // 这里测试已经通过全局事件自动运行了
-                // 等待测试完成
-                await new Promise(resolve => {
-                    const checkComplete = () => {
-                        // 检查控制台是否显示测试完成
-                        if (consoleElement.textContent.includes('测试完成:')) {
-                            resolve();
-                        } else {
-                            setTimeout(checkComplete, 100);
-                        }
-                    };
-                    checkComplete();
-                });
+                if (testType === 'all' || testType === 'v1') {
+                    console.log('开始运行v1数据层测试...');
+                    
+                    // 触发v1测试
+                    const v1TestEvent = new CustomEvent('runV1Tests');
+                    document.dispatchEvent(v1TestEvent);
+                    
+                    // 等待v1测试完成
+                    await new Promise(resolve => {
+                        const checkComplete = () => {
+                            if (consoleElement.textContent.includes('测试完成:')) {
+                                // 解析v1测试结果
+                                const consoleText = consoleElement.textContent;
+                                const passedMatch = /(\d+) 通过/.exec(consoleText);
+                                const failedMatch = /(\d+) 失败/.exec(consoleText);
+                                if (passedMatch) totalPassed += parseInt(passedMatch[1]);
+                                if (failedMatch) totalFailed += parseInt(failedMatch[1]);
+                                resolve();
+                            } else {
+                                setTimeout(checkComplete, 100);
+                            }
+                        };
+                        checkComplete();
+                    });
+                }
                 
-                // 判断测试结果
-                const consoleText = consoleElement.textContent;
-                const failed = /(\d+) 失败/.exec(consoleText);
-                const failedCount = failed ? parseInt(failed[1]) : 0;
+                if (testType === 'all' || testType === 'v2') {
+                    console.log('开始运行v2数据架构测试...');
+                    
+                    // 触发v2测试
+                    const v2TestEvent = new CustomEvent('runV2Tests');
+                    document.dispatchEvent(v2TestEvent);
+                    
+                    // 等待v2测试完成
+                    await new Promise(resolve => {
+                        const checkComplete = () => {
+                            if (consoleElement.textContent.includes('v2测试完成:')) {
+                                // 解析v2测试结果
+                                const consoleText = consoleElement.textContent;
+                                const v2Results = consoleText.split('v2测试完成:')[1];
+                                const passedMatch = /(\d+) 通过/.exec(v2Results);
+                                const failedMatch = /(\d+) 失败/.exec(v2Results);
+                                if (passedMatch) totalPassed += parseInt(passedMatch[1]);
+                                if (failedMatch) totalFailed += parseInt(failedMatch[1]);
+                                resolve();
+                            } else {
+                                setTimeout(checkComplete, 100);
+                            }
+                        };
+                        checkComplete();
+                    });
+                }
                 
-                if (failedCount === 0) {
-                    testStatus.textContent = '所有测试通过 ✓';
+                // 显示总结果
+                if (testType === 'all') {
+                    console.log(`\n总测试结果: ${totalPassed} 通过, ${totalFailed} 失败`);
+                }
+                
+                if (totalFailed === 0) {
+                    testStatus.textContent = `所有${testType}测试通过 ✓`;
                     testStatus.className = 'status passed';
                 } else {
-                    testStatus.textContent = `有 ${failedCount} 个测试失败 ✗`;
+                    testStatus.textContent = `有 ${totalFailed} 个测试失败 ✗`;
                     testStatus.className = 'status failed';
                 }
                 
@@ -233,8 +286,15 @@
             } finally {
                 isTestRunning = false;
                 runTestsBtn.disabled = false;
+                runV1TestsBtn.disabled = false;
+                runV2TestsBtn.disabled = false;
             }
-        });
+        }
+        
+        // 按钮事件监听
+        runTestsBtn.addEventListener('click', () => runTests('all'));
+        runV1TestsBtn.addEventListener('click', () => runTests('v1'));  
+        runV2TestsBtn.addEventListener('click', () => runTests('v2'));
         
         // 清空控制台按钮事件
         clearConsoleBtn.addEventListener('click', () => {
