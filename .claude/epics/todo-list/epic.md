@@ -2,8 +2,8 @@
 name: todo-list
 status: in-progress
 created: 2025-09-04T08:06:46Z
-progress: 38%
-updated: 2025-09-05T04:08:58Z
+progress: 37%
+updated: 2025-09-05T05:13:18Z
 prd: .claude/prds/todo-list.md
 github: https://github.com/chuanwei2050/todoList/issues/1
 last_sync: 2025-09-05T04:00:15Z
