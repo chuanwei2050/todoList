@@ -176,12 +176,32 @@ class TaskManager {
   /**
    * 添加新任务
    * @param {string} text - 任务文本
-   * @param {string} priority - 任务优先级 ('high', 'medium', 'low')
+   * @param {string|Object} priorityOrOptions - 优先级字符串或选项对象
+   * @param {Object} collaborationOptions - 协作选项（当第二个参数为字符串时使用）
    * @returns {Task|null} 创建的任务或null
    */
-  addTask(text, priority = 'medium') {
+  addTask(text, priorityOrOptions = 'medium', collaborationOptions = {}) {
     try {
-      const task = new this.Task(text, null, priority);
+      // 兼容性处理：支持新的调用方式和旧的调用方式
+      let priority, collaborationData;
+      
+      if (typeof priorityOrOptions === 'string') {
+        // 旧的调用方式: addTask(text, priority, collaborationOptions)
+        priority = priorityOrOptions;
+        collaborationData = collaborationOptions;
+      } else if (typeof priorityOrOptions === 'object') {
+        // 新的调用方式: addTask(text, {priority, assignee, collaborators, createdBy})
+        const options = priorityOrOptions;
+        priority = options.priority || 'medium';
+        collaborationData = {
+          assignee: options.assignee,
+          collaborators: options.collaborators,
+          createdBy: options.createdBy,
+          updatedBy: options.createdBy || options.updatedBy
+        };
+      }
+      
+      const task = new this.Task(text, null, priority, collaborationData);
       this.tasks.unshift(task); // 新任务添加到顶部
       
       // 更新统计
@@ -445,6 +465,152 @@ class TaskManager {
         return taskText.includes(searchTerm);
       }
     });
+  }
+  
+  /**
+   * 分配任务给用户
+   * @param {string} taskId - 任务ID
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {Task|null} 更新后的任务或null
+   */
+  assignTask(taskId, userId, updatedBy = 'anonymous') {
+    const task = this.findTaskById(taskId);
+    if (!task) {
+      console.warn(`Task not found: ${taskId}`);
+      return null;
+    }
+    
+    if (task.assignTo(userId, updatedBy)) {
+      this.saveToStorage();
+      this.emit('taskUpdated', task);
+      console.log(`Task ${taskId} assigned to ${userId}`);
+      return task;
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 取消任务分配
+   * @param {string} taskId - 任务ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {Task|null} 更新后的任务或null
+   */
+  unassignTask(taskId, updatedBy = 'anonymous') {
+    const task = this.findTaskById(taskId);
+    if (!task) {
+      console.warn(`Task not found: ${taskId}`);
+      return null;
+    }
+    
+    if (task.unassign(updatedBy)) {
+      this.saveToStorage();
+      this.emit('taskUpdated', task);
+      console.log(`Task ${taskId} unassigned`);
+      return task;
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 添加协作者到任务
+   * @param {string} taskId - 任务ID
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {Task|null} 更新后的任务或null
+   */
+  addCollaboratorToTask(taskId, userId, updatedBy = 'anonymous') {
+    const task = this.findTaskById(taskId);
+    if (!task) {
+      console.warn(`Task not found: ${taskId}`);
+      return null;
+    }
+    
+    if (task.addCollaborator(userId, updatedBy)) {
+      this.saveToStorage();
+      this.emit('taskUpdated', task);
+      console.log(`Collaborator ${userId} added to task ${taskId}`);
+      return task;
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 从任务移除协作者
+   * @param {string} taskId - 任务ID
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {Task|null} 更新后的任务或null
+   */
+  removeCollaboratorFromTask(taskId, userId, updatedBy = 'anonymous') {
+    const task = this.findTaskById(taskId);
+    if (!task) {
+      console.warn(`Task not found: ${taskId}`);
+      return null;
+    }
+    
+    if (task.removeCollaborator(userId, updatedBy)) {
+      this.saveToStorage();
+      this.emit('taskUpdated', task);
+      console.log(`Collaborator ${userId} removed from task ${taskId}`);
+      return task;
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 获取用户分配的任务
+   * @param {string} userId - 用户ID
+   * @returns {Task[]} 分配给该用户的任务数组
+   */
+  getTasksAssignedTo(userId) {
+    return this.tasks.filter(task => task.isAssignedTo(userId));
+  }
+  
+  /**
+   * 获取用户参与协作的任务
+   * @param {string} userId - 用户ID
+   * @returns {Task[]} 用户作为协作者的任务数组
+   */
+  getTasksWithCollaborator(userId) {
+    return this.tasks.filter(task => task.isCollaborator(userId));
+  }
+  
+  /**
+   * 获取用户有权访问的所有任务
+   * @param {string} userId - 用户ID
+   * @returns {Task[]} 用户有权访问的任务数组
+   */
+  getTasksForUser(userId) {
+    return this.tasks.filter(task => task.hasAccess(userId));
+  }
+  
+  /**
+   * 按优先级获取任务
+   * @param {string} priority - 优先级 ('urgent', 'high', 'medium', 'low')
+   * @returns {Task[]} 指定优先级的任务数组
+   */
+  getTasksByPriority(priority) {
+    return this.tasks.filter(task => task.priority === priority);
+  }
+  
+  /**
+   * 获取按优先级排序的任务
+   * @param {string} order - 排序顺序 ('asc', 'desc')
+   * @returns {Task[]} 排序后的任务数组
+   */
+  getTasksSortedByPriority(order = 'desc') {
+    const sortedTasks = [...this.tasks].sort((a, b) => {
+      const weightA = a.getPriorityWeight();
+      const weightB = b.getPriorityWeight();
+      return order === 'asc' ? weightA - weightB : weightB - weightA;
+    });
+    
+    return sortedTasks;
   }
   
   /**

@@ -7,7 +7,7 @@
  * 任务数据模型类
  */
 class Task {
-  constructor(text, id = null, priority = 'medium') {
+  constructor(text, id = null, priority = 'medium', collaborationData = {}) {
     // 验证输入参数
     if (!text || typeof text !== 'string') {
       throw new Error('Task text is required and must be a string');
@@ -19,7 +19,7 @@ class Task {
     }
 
     if (!Task.isValidPriority(priority)) {
-      throw new Error('Priority must be one of: high, medium, low');
+      throw new Error('Priority must be one of: urgent, high, medium, low');
     }
     
     this.id = id || this.generateId();
@@ -29,8 +29,17 @@ class Task {
     this.createdAt = Date.now();
     this.completedAt = null;
     
-    // 添加版本号用于数据迁移
-    this.version = '1.0';
+    // v2.0 协作字段
+    this.assignee = collaborationData.assignee || null;  // 分配给的用户ID
+    this.collaborators = Array.isArray(collaborationData.collaborators) 
+      ? [...collaborationData.collaborators] 
+      : []; // 协作者用户ID数组
+    this.createdBy = collaborationData.createdBy || 'anonymous'; // 创建者ID
+    this.updatedBy = collaborationData.updatedBy || 'anonymous'; // 最后更新者ID
+    this.updatedAt = Date.now(); // 最后更新时间
+    
+    // 升级版本号用于数据迁移
+    this.version = '2.0';
     
     // 冻结对象防止意外修改关键属性
     Object.defineProperty(this, 'id', {
@@ -66,7 +75,7 @@ class Task {
    * @returns {boolean} 是否有效
    */
   static isValidPriority(priority) {
-    const validPriorities = ['high', 'medium', 'low'];
+    const validPriorities = ['urgent', 'high', 'medium', 'low'];
     return validPriorities.includes(priority);
   }
 
@@ -98,42 +107,52 @@ class Task {
   
   /**
    * 标记任务为完成
+   * @param {string} updatedBy - 更新者ID
    */
-  complete() {
+  complete(updatedBy = 'anonymous') {
     if (this.completed) return this;
     
     this.completed = true;
     this.completedAt = Date.now();
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
     return this;
   }
   
   /**
    * 标记任务为未完成
+   * @param {string} updatedBy - 更新者ID
    */
-  uncomplete() {
+  uncomplete(updatedBy = 'anonymous') {
     if (!this.completed) return this;
     
     this.completed = false;
     this.completedAt = null;
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
     return this;
   }
   
   /**
    * 切换完成状态
+   * @param {string} updatedBy - 更新者ID
    */
-  toggle() {
-    return this.completed ? this.uncomplete() : this.complete();
+  toggle(updatedBy = 'anonymous') {
+    return this.completed ? this.uncomplete(updatedBy) : this.complete(updatedBy);
   }
   
   /**
    * 更新任务文本
    * @param {string} newText - 新文本
+   * @param {string} updatedBy - 更新者ID
    * @returns {boolean} 是否更新成功
    */
-  updateText(newText) {
+  updateText(newText, updatedBy = 'anonymous') {
     const cleanText = this.sanitizeText(newText);
     if (this.isValidText(cleanText)) {
       this.text = cleanText;
+      this.updatedBy = updatedBy;
+      this.updatedAt = Date.now();
       return true;
     }
     return false;
@@ -142,11 +161,14 @@ class Task {
   /**
    * 更新任务优先级
    * @param {string} newPriority - 新优先级
+   * @param {string} updatedBy - 更新者ID
    * @returns {boolean} 是否更新成功
    */
-  updatePriority(newPriority) {
+  updatePriority(newPriority, updatedBy = 'anonymous') {
     if (Task.isValidPriority(newPriority)) {
       this.priority = newPriority;
+      this.updatedBy = updatedBy;
+      this.updatedAt = Date.now();
       return true;
     }
     return false;
@@ -204,6 +226,117 @@ class Task {
   }
   
   /**
+   * 分配任务给用户
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {boolean} 是否分配成功
+   */
+  assignTo(userId, updatedBy = 'anonymous') {
+    if (!userId || typeof userId !== 'string') {
+      return false;
+    }
+    
+    this.assignee = userId;
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
+    return true;
+  }
+  
+  /**
+   * 取消任务分配
+   * @param {string} updatedBy - 更新者ID  
+   * @returns {boolean} 是否取消成功
+   */
+  unassign(updatedBy = 'anonymous') {
+    this.assignee = null;
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
+    return true;
+  }
+  
+  /**
+   * 添加协作者
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {boolean} 是否添加成功
+   */
+  addCollaborator(userId, updatedBy = 'anonymous') {
+    if (!userId || typeof userId !== 'string') {
+      return false;
+    }
+    
+    if (this.collaborators.includes(userId)) {
+      return false; // 已存在
+    }
+    
+    this.collaborators.push(userId);
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
+    return true;
+  }
+  
+  /**
+   * 移除协作者
+   * @param {string} userId - 用户ID
+   * @param {string} updatedBy - 更新者ID
+   * @returns {boolean} 是否移除成功
+   */
+  removeCollaborator(userId, updatedBy = 'anonymous') {
+    const index = this.collaborators.indexOf(userId);
+    if (index === -1) {
+      return false; // 不存在
+    }
+    
+    this.collaborators.splice(index, 1);
+    this.updatedBy = updatedBy;
+    this.updatedAt = Date.now();
+    return true;
+  }
+  
+  /**
+   * 检查是否分配给特定用户
+   * @param {string} userId - 用户ID
+   * @returns {boolean} 是否分配给该用户
+   */
+  isAssignedTo(userId) {
+    return this.assignee === userId;
+  }
+  
+  /**
+   * 检查用户是否为协作者
+   * @param {string} userId - 用户ID
+   * @returns {boolean} 是否为协作者
+   */
+  isCollaborator(userId) {
+    return this.collaborators.includes(userId);
+  }
+  
+  /**
+   * 检查用户是否有访问权限（创建者、分配者或协作者）
+   * @param {string} userId - 用户ID
+   * @returns {boolean} 是否有权限
+   */
+  hasAccess(userId) {
+    return this.createdBy === userId || 
+           this.assignee === userId || 
+           this.collaborators.includes(userId);
+  }
+  
+  /**
+   * 获取任务的优先级权重（用于排序）
+   * @returns {number} 权重值，数字越大优先级越高
+   */
+  getPriorityWeight() {
+    const priorityWeights = {
+      'urgent': 4,
+      'high': 3,
+      'medium': 2,
+      'low': 1
+    };
+    return priorityWeights[this.priority] || 0;
+  }
+  
+  /**
    * 转换为普通对象用于存储
    * @returns {Object} 普通对象
    */
@@ -215,7 +348,13 @@ class Task {
       priority: this.priority,
       createdAt: this.createdAt,
       completedAt: this.completedAt,
-      version: this.version
+      version: this.version,
+      // v2.0 协作字段
+      assignee: this.assignee,
+      collaborators: [...this.collaborators],
+      createdBy: this.createdBy,
+      updatedBy: this.updatedBy,
+      updatedAt: this.updatedAt
     };
   }
   
@@ -246,9 +385,28 @@ class Task {
       }
     }
     
+    // 检测版本并处理数据迁移
+    const isV1Data = !data.version || data.version === '1.0';
+    
+    // 创建协作数据对象，处理v1→v2迁移
+    const collaborationData = {};
+    if (!isV1Data) {
+      // v2.0 数据，直接使用
+      collaborationData.assignee = data.assignee || null;
+      collaborationData.collaborators = Array.isArray(data.collaborators) ? data.collaborators : [];
+      collaborationData.createdBy = data.createdBy || 'anonymous';
+      collaborationData.updatedBy = data.updatedBy || 'anonymous';
+    } else {
+      // v1.0 数据迁移：设置默认值
+      collaborationData.assignee = null;
+      collaborationData.collaborators = [];
+      collaborationData.createdBy = 'legacy';
+      collaborationData.updatedBy = 'legacy';
+    }
+    
     // 创建新实例 (如果没有priority字段，使用默认值)
     const priority = data.priority && Task.isValidPriority(data.priority) ? data.priority : 'medium';
-    const task = new Task(data.text, data.id, priority);
+    const task = new Task(data.text, data.id, priority, collaborationData);
     
     // 恢复状态
     if (typeof data.completed === 'boolean') {
@@ -270,6 +428,11 @@ class Task {
       task.completedAt = data.completedAt;
     } else if (data.completedAt === null) {
       task.completedAt = null;
+    }
+    
+    // 恢复updatedAt时间（如果是v2数据的话）
+    if (!isV1Data && typeof data.updatedAt === 'number' && data.updatedAt > 0) {
+      task.updatedAt = data.updatedAt;
     }
     
     return task;

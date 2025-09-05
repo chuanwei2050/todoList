@@ -112,6 +112,10 @@ class StorageManager {
         throw new Error(`Task at index ${i} is not an object`);
       }
       
+      // 检测数据版本
+      const isV1Data = !task.version || task.version === '1.0';
+      const isV2Data = task.version === '2.0';
+      
       // 必需字段检查
       const requiredFields = ['id', 'text', 'completed', 'createdAt'];
       for (const field of requiredFields) {
@@ -135,6 +139,49 @@ class StorageManager {
       }
       if (task.completedAt !== null && (typeof task.completedAt !== 'number' || task.completedAt <= 0)) {
         throw new Error(`Task at index ${i} has invalid completedAt timestamp`);
+      }
+      
+      // 验证priority字段
+      if (task.priority !== undefined) {
+        const validPriorities = isV2Data ? ['urgent', 'high', 'medium', 'low'] : ['high', 'medium', 'low'];
+        if (!validPriorities.includes(task.priority)) {
+          throw new Error(`Task at index ${i} has invalid priority: ${task.priority}`);
+        }
+      }
+      
+      // v2.0 字段验证（仅当数据版本为2.0时进行严格验证）
+      if (isV2Data) {
+        // assignee字段验证
+        if (task.assignee !== null && task.assignee !== undefined) {
+          if (typeof task.assignee !== 'string' || task.assignee.length === 0) {
+            throw new Error(`Task at index ${i} has invalid assignee`);
+          }
+        }
+        
+        // collaborators数组验证
+        if (task.collaborators !== undefined) {
+          if (!Array.isArray(task.collaborators)) {
+            throw new Error(`Task at index ${i} has invalid collaborators (must be array)`);
+          }
+          for (let j = 0; j < task.collaborators.length; j++) {
+            if (typeof task.collaborators[j] !== 'string' || task.collaborators[j].length === 0) {
+              throw new Error(`Task at index ${i} has invalid collaborator at index ${j}`);
+            }
+          }
+        }
+        
+        // createdBy和updatedBy字段验证
+        if (task.createdBy !== undefined && (typeof task.createdBy !== 'string' || task.createdBy.length === 0)) {
+          throw new Error(`Task at index ${i} has invalid createdBy`);
+        }
+        if (task.updatedBy !== undefined && (typeof task.updatedBy !== 'string' || task.updatedBy.length === 0)) {
+          throw new Error(`Task at index ${i} has invalid updatedBy`);
+        }
+        
+        // updatedAt时间戳验证
+        if (task.updatedAt !== undefined && (typeof task.updatedAt !== 'number' || task.updatedAt <= 0)) {
+          throw new Error(`Task at index ${i} has invalid updatedAt timestamp`);
+        }
       }
     }
     
