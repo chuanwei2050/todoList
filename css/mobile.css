@@ -319,6 +319,38 @@ body.keyboard-open .task-content {
     min-height: 48px;
   }
   
+  /* 移动端优先级优化 */
+  .task-priority-indicator {
+    width: 3px; /* 移动端稍细一点 */
+  }
+  
+  .task-priority-badge {
+    padding: 1px 4px;
+    font-size: 10px;
+  }
+  
+  .task-priority-badge .priority-icon {
+    font-size: 10px;
+  }
+  
+  .task-priority-badge .priority-label {
+    display: none; /* 移动端只显示图标 */
+  }
+  
+  .task-priority-btn .priority-icon {
+    font-size: 16px; /* 确保按钮图标够大 */
+  }
+  
+  .task-priority-text {
+    font-size: 10px;
+    padding: 1px 3px;
+  }
+  
+  .task-meta {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  
   .task-list-title {
     padding: var(--space-2) var(--space-4);
     font-size: var(--font-size-base);

@@ -731,8 +731,892 @@ class StorageManager {
 // 创建全局存储管理器实例
 const storageManager = new StorageManager();
 
+/**
+ * 云存储适配器接口
+ * 定义云存储提供者必须实现的方法
+ */
+class CloudStorageAdapter {
+  constructor(config = {}) {
+    this.config = config;
+    this.isAvailable = false;
+    this.isOnline = navigator.onLine;
+    
+    // 监听网络状态变化
+    window.addEventListener('online', () => {
+      this.isOnline = true;
+      this.onNetworkStatusChange(true);
+    });
+    
+    window.addEventListener('offline', () => {
+      this.isOnline = false;
+      this.onNetworkStatusChange(false);
+    });
+  }
+  
+  /**
+   * 初始化云存储连接
+   * @returns {Promise<boolean>} 初始化是否成功
+   */
+  async initialize() {
+    throw new Error('initialize() method must be implemented by cloud storage adapter');
+  }
+  
+  /**
+   * 检查云存储是否可用
+   * @returns {boolean} 是否可用
+   */
+  isCloudAvailable() {
+    return this.isAvailable && this.isOnline;
+  }
+  
+  /**
+   * 获取用户上下文（从认证管理器）
+   * @returns {Object|null} 用户信息
+   */
+  getUserContext() {
+    if (typeof window.TodoAuth !== 'undefined' && window.TodoAuth.authManager) {
+      const user = window.TodoAuth.authManager.getCurrentUser();
+      return user && !user.isAnonymous ? user : null;
+    }
+    return null;
+  }
+  
+  /**
+   * 网络状态变化回调
+   * @param {boolean} isOnline - 是否在线
+   */
+  onNetworkStatusChange(isOnline) {
+    // 子类可以重写此方法处理网络状态变化
+  }
+  
+  /**
+   * 云端读取数据
+   * @param {string} key - 存储键
+   * @param {*} defaultValue - 默认值
+   * @returns {Promise<*>} 数据或默认值
+   */
+  async cloudGet(key, defaultValue = null) {
+    throw new Error('cloudGet() method must be implemented by cloud storage adapter');
+  }
+  
+  /**
+   * 云端存储数据
+   * @param {string} key - 存储键
+   * @param {*} value - 数据值
+   * @returns {Promise<boolean>} 是否成功
+   */
+  async cloudSet(key, value) {
+    throw new Error('cloudSet() method must be implemented by cloud storage adapter');
+  }
+  
+  /**
+   * 云端删除数据
+   * @param {string} key - 存储键
+   * @returns {Promise<boolean>} 是否成功
+   */
+  async cloudRemove(key) {
+    throw new Error('cloudRemove() method must be implemented by cloud storage adapter');
+  }
+  
+  /**
+   * 批量同步数据到云端
+   * @param {Object} dataMap - 键值对数据
+   * @returns {Promise<Object>} 同步结果
+   */
+  async batchSync(dataMap) {
+    throw new Error('batchSync() method must be implemented by cloud storage adapter');
+  }
+  
+  /**
+   * 获取云端数据的最后修改时间
+   * @param {string} key - 存储键
+   * @returns {Promise<number|null>} 时间戳或null
+   */
+  async getLastModified(key) {
+    throw new Error('getLastModified() method must be implemented by cloud storage adapter');
+  }
+}
+
+/**
+ * Supabase云存储适配器实现
+ */
+class SupabaseStorageAdapter extends CloudStorageAdapter {
+  constructor(config = {}) {
+    super(config);
+    
+    this.supabaseClient = null;
+    this.tableName = config.tableName || 'user_data';
+    this.maxRetries = config.maxRetries || 3;
+    this.retryDelay = config.retryDelay || 1000;
+    
+    // 同步队列，用于处理离线时的操作
+    this.syncQueue = [];
+    this.isSyncing = false;
+  }
+  
+  /**
+   * 初始化Supabase连接
+   */
+  async initialize() {
+    try {
+      // 检查Supabase是否可用
+      if (typeof window.supabaseClient === 'undefined') {
+        console.warn('Supabase client not available, cloud storage disabled');
+        return false;
+      }
+      
+      this.supabaseClient = window.supabaseClient;
+      
+      // 测试连接
+      const { data, error } = await this.supabaseClient
+        .from(this.tableName)
+        .select('id')
+        .limit(1);
+      
+      if (error) {
+        console.warn('Supabase connection test failed:', error.message);
+        return false;
+      }
+      
+      this.isAvailable = true;
+      console.log('Supabase storage adapter initialized successfully');
+      return true;
+    } catch (error) {
+      console.error('Failed to initialize Supabase storage adapter:', error);
+      return false;
+    }
+  }
+  
+  /**
+   * 网络状态变化处理
+   */
+  onNetworkStatusChange(isOnline) {
+    if (isOnline && this.syncQueue.length > 0) {
+      // 网络恢复时处理同步队列
+      this.processSyncQueue();
+    }
+  }
+  
+  /**
+   * 从云端读取数据
+   */
+  async cloudGet(key, defaultValue = null) {
+    if (!this.isCloudAvailable()) {
+      return defaultValue;
+    }
+    
+    const user = this.getUserContext();
+    if (!user) {
+      return defaultValue;
+    }
+    
+    try {
+      const { data, error } = await this.supabaseClient
+        .from(this.tableName)
+        .select('data, updated_at')
+        .eq('user_id', user.id)
+        .eq('key', key)
+        .single();
+      
+      if (error) {
+        if (error.code === 'PGRST116') {
+          // 数据不存在
+          return defaultValue;
+        }
+        throw error;
+      }
+      
+      return data?.data || defaultValue;
+    } catch (error) {
+      console.error(`Failed to read from cloud storage (${key}):`, error);
+      return defaultValue;
+    }
+  }
+  
+  /**
+   * 保存数据到云端
+   */
+  async cloudSet(key, value) {
+    if (!this.isCloudAvailable()) {
+      // 离线时添加到同步队列
+      this.addToSyncQueue('set', key, value);
+      return true; // 乐观返回成功，实际同步延后
+    }
+    
+    const user = this.getUserContext();
+    if (!user) {
+      throw new Error('User not authenticated for cloud storage');
+    }
+    
+    try {
+      const now = new Date().toISOString();
+      const { error } = await this.supabaseClient
+        .from(this.tableName)
+        .upsert({
+          user_id: user.id,
+          key: key,
+          data: value,
+          updated_at: now
+        }, {
+          onConflict: 'user_id,key'
+        });
+      
+      if (error) {
+        throw error;
+      }
+      
+      return true;
+    } catch (error) {
+      console.error(`Failed to write to cloud storage (${key}):`, error);
+      
+      // 失败时添加到同步队列
+      this.addToSyncQueue('set', key, value);
+      return false;
+    }
+  }
+  
+  /**
+   * 从云端删除数据
+   */
+  async cloudRemove(key) {
+    if (!this.isCloudAvailable()) {
+      this.addToSyncQueue('remove', key);
+      return true;
+    }
+    
+    const user = this.getUserContext();
+    if (!user) {
+      throw new Error('User not authenticated for cloud storage');
+    }
+    
+    try {
+      const { error } = await this.supabaseClient
+        .from(this.tableName)
+        .delete()
+        .eq('user_id', user.id)
+        .eq('key', key);
+      
+      if (error) {
+        throw error;
+      }
+      
+      return true;
+    } catch (error) {
+      console.error(`Failed to delete from cloud storage (${key}):`, error);
+      this.addToSyncQueue('remove', key);
+      return false;
+    }
+  }
+  
+  /**
+   * 批量同步数据
+   */
+  async batchSync(dataMap) {
+    if (!this.isCloudAvailable()) {
+      // 离线时将所有操作添加到队列
+      Object.entries(dataMap).forEach(([key, value]) => {
+        this.addToSyncQueue('set', key, value);
+      });
+      return { success: false, error: 'Offline' };
+    }
+    
+    const user = this.getUserContext();
+    if (!user) {
+      throw new Error('User not authenticated for cloud storage');
+    }
+    
+    try {
+      const now = new Date().toISOString();
+      const records = Object.entries(dataMap).map(([key, value]) => ({
+        user_id: user.id,
+        key: key,
+        data: value,
+        updated_at: now
+      }));
+      
+      const { error } = await this.supabaseClient
+        .from(this.tableName)
+        .upsert(records, {
+          onConflict: 'user_id,key'
+        });
+      
+      if (error) {
+        throw error;
+      }
+      
+      return { success: true, synced: records.length };
+    } catch (error) {
+      console.error('Batch sync failed:', error);
+      
+      // 失败时添加到队列
+      Object.entries(dataMap).forEach(([key, value]) => {
+        this.addToSyncQueue('set', key, value);
+      });
+      
+      return { success: false, error: error.message };
+    }
+  }
+  
+  /**
+   * 获取云端数据最后修改时间
+   */
+  async getLastModified(key) {
+    if (!this.isCloudAvailable()) {
+      return null;
+    }
+    
+    const user = this.getUserContext();
+    if (!user) {
+      return null;
+    }
+    
+    try {
+      const { data, error } = await this.supabaseClient
+        .from(this.tableName)
+        .select('updated_at')
+        .eq('user_id', user.id)
+        .eq('key', key)
+        .single();
+      
+      if (error || !data) {
+        return null;
+      }
+      
+      return new Date(data.updated_at).getTime();
+    } catch (error) {
+      console.error(`Failed to get last modified time for ${key}:`, error);
+      return null;
+    }
+  }
+  
+  /**
+   * 添加操作到同步队列
+   */
+  addToSyncQueue(operation, key, value = null) {
+    const queueItem = {
+      id: Date.now() + Math.random(),
+      operation,
+      key,
+      value,
+      timestamp: Date.now()
+    };
+    
+    // 避免重复的操作
+    const existingIndex = this.syncQueue.findIndex(
+      item => item.key === key && item.operation === operation
+    );
+    
+    if (existingIndex >= 0) {
+      // 更新现有操作
+      this.syncQueue[existingIndex] = queueItem;
+    } else {
+      this.syncQueue.push(queueItem);
+    }
+    
+    console.log(`Added to sync queue: ${operation} ${key}`);
+  }
+  
+  /**
+   * 处理同步队列
+   */
+  async processSyncQueue() {
+    if (this.isSyncing || this.syncQueue.length === 0) {
+      return;
+    }
+    
+    this.isSyncing = true;
+    console.log(`Processing sync queue with ${this.syncQueue.length} items`);
+    
+    const results = { success: 0, failed: 0 };
+    
+    try {
+      // 按时间戳排序，确保操作顺序
+      const sortedQueue = [...this.syncQueue].sort((a, b) => a.timestamp - b.timestamp);
+      
+      for (const item of sortedQueue) {
+        try {
+          let success = false;
+          
+          switch (item.operation) {
+            case 'set':
+              success = await this.cloudSet(item.key, item.value);
+              break;
+            case 'remove':
+              success = await this.cloudRemove(item.key);
+              break;
+          }
+          
+          if (success) {
+            results.success++;
+            // 从队列中移除成功的项目
+            this.syncQueue = this.syncQueue.filter(queueItem => queueItem.id !== item.id);
+          } else {
+            results.failed++;
+          }
+        } catch (error) {
+          console.error('Sync queue item failed:', error);
+          results.failed++;
+        }
+      }
+    } finally {
+      this.isSyncing = false;
+    }
+    
+    console.log(`Sync queue processed: ${results.success} success, ${results.failed} failed`);
+    return results;
+  }
+  
+  /**
+   * 获取同步队列状态
+   */
+  getSyncQueueStatus() {
+    return {
+      pending: this.syncQueue.length,
+      isSyncing: this.isSyncing,
+      items: this.syncQueue.map(item => ({
+        operation: item.operation,
+        key: item.key,
+        timestamp: item.timestamp
+      }))
+    };
+  }
+}
+
+/**
+ * 混合存储管理器 - 结合本地存储和云存储
+ */
+class HybridStorage extends StorageManager {
+  constructor(cloudAdapter = null) {
+    super();
+    
+    this.cloudAdapter = cloudAdapter;
+    this.hybridMode = 'local_first'; // 'local_first', 'cloud_first', 'local_only', 'cloud_only'
+    this.syncEnabled = true;
+    this.autoSyncInterval = 30000; // 30秒
+    this.autoSyncTimer = null;
+    
+    // 同步状态跟踪
+    this.lastSyncTime = 0;
+    this.syncInProgress = false;
+    this.syncConflicts = [];
+    
+    // 事件监听器
+    this.syncListeners = {
+      syncStarted: [],
+      syncCompleted: [],
+      syncFailed: [],
+      conflictDetected: []
+    };
+    
+    this.initialize();
+  }
+  
+  /**
+   * 初始化混合存储
+   */
+  async initialize() {
+    try {
+      // 初始化云存储适配器
+      if (this.cloudAdapter) {
+        const cloudInitialized = await this.cloudAdapter.initialize();
+        if (cloudInitialized) {
+          console.log('Cloud storage initialized successfully');
+          
+          // 启动自动同步
+          if (this.syncEnabled) {
+            this.startAutoSync();
+          }
+        }
+      }
+      
+      console.log('HybridStorage initialized successfully');
+    } catch (error) {
+      console.error('HybridStorage initialization failed:', error);
+    }
+  }
+  
+  /**
+   * 扩展原有get方法，支持云同步
+   */
+  async get(key, defaultValue = null) {
+    try {
+      let localValue = super.get(key, null);
+      
+      // 如果没有云存储或云存储不可用，直接返回本地值
+      if (!this.cloudAdapter || !this.cloudAdapter.isCloudAvailable()) {
+        return localValue !== null ? localValue : defaultValue;
+      }
+      
+      // 根据模式决定读取策略
+      switch (this.hybridMode) {
+        case 'local_only':
+          return localValue !== null ? localValue : defaultValue;
+          
+        case 'cloud_only':
+          return await this.cloudAdapter.cloudGet(key, defaultValue);
+          
+        case 'cloud_first':
+          try {
+            const cloudValue = await this.cloudAdapter.cloudGet(key, null);
+            if (cloudValue !== null) {
+              // 更新本地缓存
+              this.set(key, cloudValue);
+              return cloudValue;
+            }
+          } catch (error) {
+            console.warn(`Cloud read failed for ${key}, falling back to local:`, error);
+          }
+          return localValue !== null ? localValue : defaultValue;
+          
+        case 'local_first':
+        default:
+          if (localValue !== null) {
+            return localValue;
+          }
+          
+          // 本地没有数据时尝试从云端获取
+          try {
+            const cloudValue = await this.cloudAdapter.cloudGet(key, null);
+            if (cloudValue !== null) {
+              // 缓存到本地
+              this.set(key, cloudValue);
+              return cloudValue;
+            }
+          } catch (error) {
+            console.warn(`Cloud read failed for ${key}:`, error);
+          }
+          
+          return defaultValue;
+      }
+    } catch (error) {
+      console.error(`HybridStorage.get failed for ${key}:`, error);
+      return super.get(key, defaultValue);
+    }
+  }
+  
+  /**
+   * 扩展原有set方法，支持云同步
+   */
+  set(key, value) {
+    try {
+      // 首先保存到本地
+      const localSuccess = super.set(key, value);
+      
+      // 异步同步到云端
+      if (this.cloudAdapter && this.syncEnabled) {
+        this.cloudAdapter.cloudSet(key, value).catch(error => {
+          console.warn(`Cloud sync failed for ${key}:`, error);
+        });
+      }
+      
+      return localSuccess;
+    } catch (error) {
+      console.error(`HybridStorage.set failed for ${key}:`, error);
+      return false;
+    }
+  }
+  
+  /**
+   * 扩展原有remove方法，支持云同步
+   */
+  remove(key) {
+    try {
+      const localSuccess = super.remove(key);
+      
+      // 异步从云端删除
+      if (this.cloudAdapter && this.syncEnabled) {
+        this.cloudAdapter.cloudRemove(key).catch(error => {
+          console.warn(`Cloud remove failed for ${key}:`, error);
+        });
+      }
+      
+      return localSuccess;
+    } catch (error) {
+      console.error(`HybridStorage.remove failed for ${key}:`, error);
+      return false;
+    }
+  }
+  
+  /**
+   * 手动触发完整同步
+   */
+  async sync(direction = 'bidirectional') {
+    if (!this.cloudAdapter || !this.cloudAdapter.isCloudAvailable()) {
+      throw new Error('Cloud storage not available for sync');
+    }
+    
+    if (this.syncInProgress) {
+      console.warn('Sync already in progress');
+      return;
+    }
+    
+    this.syncInProgress = true;
+    this.emitSyncEvent('syncStarted', { direction, timestamp: Date.now() });
+    
+    try {
+      const result = await this.performSync(direction);
+      
+      this.lastSyncTime = Date.now();
+      this.emitSyncEvent('syncCompleted', result);
+      
+      console.log('Sync completed successfully:', result);
+      return result;
+    } catch (error) {
+      console.error('Sync failed:', error);
+      this.emitSyncEvent('syncFailed', { error: error.message });
+      throw error;
+    } finally {
+      this.syncInProgress = false;
+    }
+  }
+  
+  /**
+   * 执行同步操作
+   */
+  async performSync(direction) {
+    const result = {
+      direction,
+      uploaded: 0,
+      downloaded: 0,
+      conflicts: 0,
+      errors: []
+    };
+    
+    try {
+      // 获取本地所有数据
+      const localData = this.exportData();
+      const localKeys = Object.keys(localData.data);
+      
+      if (direction === 'upload' || direction === 'bidirectional') {
+        // 上传本地数据到云端
+        const uploadResult = await this.cloudAdapter.batchSync(localData.data);
+        if (uploadResult.success) {
+          result.uploaded = uploadResult.synced || localKeys.length;
+        } else {
+          result.errors.push(`Upload failed: ${uploadResult.error}`);
+        }
+      }
+      
+      if (direction === 'download' || direction === 'bidirectional') {
+        // 从云端下载数据
+        for (const key of ['tasks', 'app_state']) {
+          try {
+            const cloudValue = await this.cloudAdapter.cloudGet(key, null);
+            const localValue = super.get(key, null);
+            
+            if (cloudValue !== null) {
+              if (direction === 'bidirectional' && localValue !== null) {
+                // 双向同步时检查冲突
+                const conflict = await this.detectConflict(key, localValue, cloudValue);
+                if (conflict) {
+                  this.syncConflicts.push(conflict);
+                  result.conflicts++;
+                  this.emitSyncEvent('conflictDetected', conflict);
+                  
+                  // 使用冲突解决策略
+                  const resolvedValue = this.resolveConflict(conflict);
+                  if (resolvedValue) {
+                    super.set(key, resolvedValue);
+                  }
+                  continue;
+                }
+              }
+              
+              super.set(key, cloudValue);
+              result.downloaded++;
+            }
+          } catch (error) {
+            result.errors.push(`Download failed for ${key}: ${error.message}`);
+          }
+        }
+      }
+      
+      return result;
+    } catch (error) {
+      result.errors.push(`Sync operation failed: ${error.message}`);
+      throw error;
+    }
+  }
+  
+  /**
+   * 检测数据冲突
+   */
+  async detectConflict(key, localValue, cloudValue) {
+    // 简单的时间戳比较策略
+    const localTimestamp = this.getDataTimestamp(localValue);
+    const cloudTimestamp = await this.cloudAdapter.getLastModified(key);
+    
+    if (localTimestamp && cloudTimestamp && 
+        Math.abs(localTimestamp - cloudTimestamp) > 1000) { // 1秒容差
+      return {
+        key,
+        localValue,
+        cloudValue,
+        localTimestamp,
+        cloudTimestamp,
+        detectedAt: Date.now()
+      };
+    }
+    
+    return null;
+  }
+  
+  /**
+   * 解决数据冲突
+   */
+  resolveConflict(conflict) {
+    // 默认策略：使用最新的数据（基于时间戳）
+    if (conflict.cloudTimestamp > conflict.localTimestamp) {
+      console.log(`Conflict resolved: using cloud version for ${conflict.key}`);
+      return conflict.cloudValue;
+    } else {
+      console.log(`Conflict resolved: using local version for ${conflict.key}`);
+      return conflict.localValue;
+    }
+  }
+  
+  /**
+   * 获取数据时间戳
+   */
+  getDataTimestamp(data) {
+    if (data && typeof data === 'object') {
+      return data.lastUpdated || data.updatedAt || null;
+    }
+    return null;
+  }
+  
+  /**
+   * 启动自动同步
+   */
+  startAutoSync() {
+    this.stopAutoSync();
+    
+    if (this.autoSyncInterval > 0) {
+      this.autoSyncTimer = setInterval(async () => {
+        try {
+          await this.sync('upload');
+        } catch (error) {
+          console.warn('Auto sync failed:', error);
+        }
+      }, this.autoSyncInterval);
+      
+      console.log(`Auto sync started with interval ${this.autoSyncInterval}ms`);
+    }
+  }
+  
+  /**
+   * 停止自动同步
+   */
+  stopAutoSync() {
+    if (this.autoSyncTimer) {
+      clearInterval(this.autoSyncTimer);
+      this.autoSyncTimer = null;
+    }
+  }
+  
+  /**
+   * 设置同步模式
+   */
+  setSyncMode(mode) {
+    const validModes = ['local_first', 'cloud_first', 'local_only', 'cloud_only'];
+    if (validModes.includes(mode)) {
+      this.hybridMode = mode;
+      console.log(`Sync mode set to: ${mode}`);
+    } else {
+      throw new Error(`Invalid sync mode: ${mode}`);
+    }
+  }
+  
+  /**
+   * 获取同步状态
+   */
+  getSyncStatus() {
+    return {
+      cloudAvailable: this.cloudAdapter?.isCloudAvailable() || false,
+      syncEnabled: this.syncEnabled,
+      syncMode: this.hybridMode,
+      lastSyncTime: this.lastSyncTime,
+      syncInProgress: this.syncInProgress,
+      autoSyncInterval: this.autoSyncInterval,
+      conflictsCount: this.syncConflicts.length,
+      queueStatus: this.cloudAdapter?.getSyncQueueStatus?.()
+    };
+  }
+  
+  /**
+   * 添加同步事件监听器
+   */
+  onSync(event, listener) {
+    if (this.syncListeners[event]) {
+      this.syncListeners[event].push(listener);
+    }
+  }
+  
+  /**
+   * 移除同步事件监听器
+   */
+  offSync(event, listener) {
+    if (this.syncListeners[event]) {
+      const index = this.syncListeners[event].indexOf(listener);
+      if (index > -1) {
+        this.syncListeners[event].splice(index, 1);
+      }
+    }
+  }
+  
+  /**
+   * 触发同步事件
+   */
+  emitSyncEvent(event, data) {
+    if (this.syncListeners[event]) {
+      this.syncListeners[event].forEach(listener => {
+        try {
+          listener(data);
+        } catch (error) {
+          console.error(`Error in sync event listener for ${event}:`, error);
+        }
+      });
+    }
+  }
+  
+  /**
+   * 销毁混合存储管理器
+   */
+  destroy() {
+    this.stopAutoSync();
+    
+    // 清理事件监听器
+    this.syncListeners = {
+      syncStarted: [],
+      syncCompleted: [],
+      syncFailed: [],
+      conflictDetected: []
+    };
+    
+    // 调用父类销毁方法
+    super.destroy();
+    
+    console.log('HybridStorage destroyed');
+  }
+}
+
+// 创建云存储适配器实例
+const supabaseAdapter = new SupabaseStorageAdapter({
+  tableName: 'user_data',
+  maxRetries: 3,
+  retryDelay: 1000
+});
+
+// 创建混合存储管理器实例
+const hybridStorageManager = new HybridStorage(supabaseAdapter);
+
 // 导出到全局对象，用于向后兼容
 window.TodoStorage = {
   StorageManager,
-  storageManager
+  storageManager,
+  CloudStorageAdapter,
+  SupabaseStorageAdapter,
+  HybridStorage,
+  supabaseAdapter,
+  hybridStorageManager
 };

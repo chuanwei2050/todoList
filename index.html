@@ -14,16 +14,61 @@
     
     <!-- CSS样式文件 -->
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/animations.css">
     <link rel="stylesheet" href="css/responsive.css">
     <link rel="stylesheet" href="css/mobile.css">
+    <link rel="stylesheet" href="css/search-filter.css">
+    <link rel="stylesheet" href="css/collaboration.css">
 </head>
 <body>
     <!-- 主应用容器 -->
     <div id="app" class="app-container">
         <!-- 页面头部 -->
         <header class="app-header">
-            <h1 class="app-title">待办事项</h1>
-            <p class="app-subtitle">简洁高效的任务管理</p>
+            <div class="header-content">
+                <div class="header-main">
+                    <h1 class="app-title">待办事项</h1>
+                    <p class="app-subtitle">简洁高效的任务管理</p>
+                </div>
+                
+                <!-- 用户状态区域 -->
+                <div class="user-status-area">
+                    <!-- 匿名模式提示 -->
+                    <div id="anonymousIndicator" class="anonymous-indicator">
+                        <span class="anonymous-icon">👤</span>
+                        <span class="anonymous-text">匿名模式</span>
+                        <button type="button" id="authPromptBtn" class="auth-prompt-btn">
+                            登录保存数据
+                        </button>
+                    </div>
+                    
+                    <!-- 已认证用户状态 -->
+                    <div id="authenticatedIndicator" class="authenticated-indicator" style="display: none;">
+                        <div class="user-info">
+                            <img id="userAvatar" class="user-avatar" src="" alt="用户头像" style="display: none;">
+                            <span id="userDisplayName" class="user-name">用户</span>
+                        </div>
+                        <div class="user-actions">
+                            <button type="button" id="collaborationBtn" class="collaboration-btn" title="协作管理" style="display: none;">
+                                <span class="collab-icon">👥</span>
+                                <span class="collab-badge" id="collabIndicator" style="display: none;"></span>
+                            </button>
+                            <button type="button" id="userMenuBtn" class="user-menu-btn" title="用户菜单">
+                                <span class="menu-icon">⚙️</span>
+                            </button>
+                            <div id="userDropdown" class="user-dropdown" style="display: none;">
+                                <button type="button" id="cloudSyncBtn" class="dropdown-item sync-btn">
+                                    云同步设置
+                                </button>
+                                <hr class="dropdown-divider">
+                                <button type="button" id="signOutBtn" class="dropdown-item sign-out-btn">
+                                    登出
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </header>
 
         <!-- 主内容区域 -->
@@ -31,6 +76,33 @@
             <!-- 任务输入区域 -->
             <section class="task-input-section">
                 <div class="task-input-container">
+                    <!-- 优先级选择器 -->
+                    <div class="priority-selector-container">
+                        <button type="button" id="prioritySelector" class="priority-selector" aria-label="选择优先级" title="选择任务优先级">
+                            <span class="priority-icon" data-priority="medium">🟡</span>
+                            <span class="priority-text">普通</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </button>
+                        <div id="priorityDropdown" class="priority-dropdown" style="display: none;">
+                            <button type="button" class="priority-option" data-priority="urgent">
+                                <span class="priority-icon">🚨</span>
+                                <span class="priority-text">紧急</span>
+                            </button>
+                            <button type="button" class="priority-option" data-priority="high">
+                                <span class="priority-icon">🔴</span>
+                                <span class="priority-text">重要</span>
+                            </button>
+                            <button type="button" class="priority-option" data-priority="medium">
+                                <span class="priority-icon">🟡</span>
+                                <span class="priority-text">普通</span>
+                            </button>
+                            <button type="button" class="priority-option" data-priority="low">
+                                <span class="priority-icon">🟢</span>
+                                <span class="priority-text">较低</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <input 
                         type="text" 
                         id="taskInput" 
@@ -42,6 +114,151 @@
                     <button type="button" id="addTaskBtn" class="add-task-btn" aria-label="添加任务">
                         <span class="add-icon">+</span>
                     </button>
+                </div>
+            </section>
+
+            <!-- 搜索筛选区域 -->
+            <section class="search-filter-section">
+                <div class="search-filter-container">
+                    <!-- 搜索输入框 -->
+                    <div class="search-input-container">
+                        <div class="search-input-wrapper">
+                            <input 
+                                type="text" 
+                                id="searchInput" 
+                                class="search-input" 
+                                placeholder="搜索任务..."
+                                autocomplete="off"
+                                maxlength="100"
+                            >
+                            <span class="search-icon">🔍</span>
+                            <button type="button" id="clearSearchBtn" class="clear-search-btn" style="display: none;" aria-label="清除搜索">
+                                <span class="clear-icon">✕</span>
+                            </button>
+                        </div>
+                        
+                        <!-- 筛选切换按钮 -->
+                        <button type="button" id="toggleFiltersBtn" class="toggle-filters-btn" aria-label="显示筛选选项">
+                            <span class="filter-icon">⚙</span>
+                            <span class="filter-text">筛选</span>
+                        </button>
+                    </div>
+                    
+                    <!-- 筛选面板 -->
+                    <div id="filterPanel" class="filter-panel" style="display: none;">
+                        <div class="filter-section">
+                            <!-- 状态筛选 -->
+                            <div class="filter-group">
+                                <label class="filter-label">任务状态</label>
+                                <div class="filter-options">
+                                    <label class="filter-option">
+                                        <input type="radio" name="statusFilter" value="all" checked>
+                                        <span>全部</span>
+                                    </label>
+                                    <label class="filter-option">
+                                        <input type="radio" name="statusFilter" value="active">
+                                        <span>待完成</span>
+                                    </label>
+                                    <label class="filter-option">
+                                        <input type="radio" name="statusFilter" value="completed">
+                                        <span>已完成</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <!-- 优先级筛选 -->
+                            <div class="filter-group">
+                                <label class="filter-label">优先级</label>
+                                <div class="filter-options">
+                                    <label class="filter-option">
+                                        <input type="checkbox" name="priorityFilter" value="urgent">
+                                        <span class="priority-urgent">紧急</span>
+                                    </label>
+                                    <label class="filter-option">
+                                        <input type="checkbox" name="priorityFilter" value="high">
+                                        <span class="priority-high">重要</span>
+                                    </label>
+                                    <label class="filter-option">
+                                        <input type="checkbox" name="priorityFilter" value="medium">
+                                        <span class="priority-medium">普通</span>
+                                    </label>
+                                    <label class="filter-option">
+                                        <input type="checkbox" name="priorityFilter" value="low">
+                                        <span class="priority-low">较低</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <!-- 日期范围筛选 -->
+                            <div class="filter-group">
+                                <label class="filter-label">创建日期</label>
+                                <div class="date-filter-options">
+                                    <select id="dateRangeFilter" class="date-range-select">
+                                        <option value="all">全部时间</option>
+                                        <option value="today">今天</option>
+                                        <option value="yesterday">昨天</option>
+                                        <option value="week">本周</option>
+                                        <option value="month">本月</option>
+                                        <option value="custom">自定义日期</option>
+                                    </select>
+                                </div>
+                                <div id="customDateRange" class="custom-date-range" style="display: none;">
+                                    <input type="date" id="startDate" class="date-input">
+                                    <span class="date-separator">至</span>
+                                    <input type="date" id="endDate" class="date-input">
+                                </div>
+                            </div>
+                            
+                            <!-- 排序选项 -->
+                            <div class="filter-group">
+                                <label class="filter-label">排序方式</label>
+                                <select id="sortOptions" class="sort-select">
+                                    <option value="created_desc">创建时间（新到旧）</option>
+                                    <option value="created_asc">创建时间（旧到新）</option>
+                                    <option value="updated_desc">更新时间（新到旧）</option>
+                                    <option value="updated_asc">更新时间（旧到新）</option>
+                                    <option value="priority_desc">优先级（高到低）</option>
+                                    <option value="priority_asc">优先级（低到高）</option>
+                                    <option value="alpha_asc">字母顺序（A-Z）</option>
+                                    <option value="alpha_desc">字母顺序（Z-A）</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- 筛选操作 -->
+                        <div class="filter-actions">
+                            <button type="button" id="resetFiltersBtn" class="filter-action-btn reset-btn">
+                                重置筛选
+                            </button>
+                            <button type="button" id="applyFiltersBtn" class="filter-action-btn apply-btn">
+                                应用筛选
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 搜索历史 -->
+                    <div id="searchHistory" class="search-history" style="display: none;">
+                        <div class="history-header">
+                            <span class="history-title">最近搜索</span>
+                            <button type="button" id="clearHistoryBtn" class="clear-history-btn">清空</button>
+                        </div>
+                        <ul id="historyList" class="history-list">
+                            <!-- 动态生成历史记录 -->
+                        </ul>
+                    </div>
+                    
+                    <!-- 快速筛选标签 -->
+                    <div id="quickFilters" class="quick-filters" style="display: none;">
+                        <div class="quick-filter-tags">
+                            <!-- 动态生成快速筛选标签 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 搜索结果统计 -->
+                    <div id="searchResultsInfo" class="search-results-info" style="display: none;">
+                        <span class="results-count">找到 <span id="resultsCount">0</span> 个任务</span>
+                        <span class="results-filters" id="activeFiltersDisplay"></span>
+                    </div>
                 </div>
             </section>
 
@@ -92,13 +309,207 @@
             </p>
         </footer>
     </div>
+    
+    <!-- 认证模态对话框 -->
+    <div id="authModal" class="modal auth-modal" style="display: none;" role="dialog" aria-labelledby="authModalTitle">
+        <div class="modal-overlay" aria-hidden="true"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="authModalTitle" class="modal-title">用户登录</h2>
+                <button type="button" id="closeAuthModal" class="modal-close" aria-label="关闭">×</button>
+            </div>
+            
+            <div class="modal-body">
+                <!-- 数据迁移提示 -->
+                <div id="migrationNotice" class="migration-notice" style="display: none;">
+                    <div class="notice-icon">📋</div>
+                    <div class="notice-content">
+                        <h3>检测到本地数据</h3>
+                        <p>登录后，您的匿名待办事项将与账户关联，数据不会丢失。</p>
+                    </div>
+                </div>
+                
+                <!-- 登录表单 -->
+                <form id="signInForm" class="auth-form" novalidate>
+                    <div class="form-group">
+                        <label for="signInEmail" class="form-label">邮箱地址</label>
+                        <input 
+                            type="email" 
+                            id="signInEmail" 
+                            class="form-input" 
+                            required 
+                            autocomplete="email"
+                            placeholder="请输入邮箱地址"
+                        >
+                        <div class="form-error" id="signInEmailError"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="signInPassword" class="form-label">密码</label>
+                        <input 
+                            type="password" 
+                            id="signInPassword" 
+                            class="form-input" 
+                            required 
+                            autocomplete="current-password"
+                            placeholder="请输入密码"
+                        >
+                        <div class="form-error" id="signInPasswordError"></div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="signInSubmit" class="auth-btn auth-btn-primary">
+                            <span class="btn-text">登录</span>
+                            <span class="btn-loading" style="display: none;">登录中...</span>
+                        </button>
+                        
+                        <button type="button" id="forgotPasswordBtn" class="auth-btn-link">
+                            忘记密码？
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- 注册表单 -->
+                <form id="signUpForm" class="auth-form" style="display: none;" novalidate>
+                    <div class="form-group">
+                        <label for="signUpEmail" class="form-label">邮箱地址</label>
+                        <input 
+                            type="email" 
+                            id="signUpEmail" 
+                            class="form-input" 
+                            required 
+                            autocomplete="email"
+                            placeholder="请输入邮箱地址"
+                        >
+                        <div class="form-error" id="signUpEmailError"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="signUpDisplayName" class="form-label">显示名称（可选）</label>
+                        <input 
+                            type="text" 
+                            id="signUpDisplayName" 
+                            class="form-input" 
+                            autocomplete="name"
+                            placeholder="您希望显示的名称"
+                        >
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="signUpPassword" class="form-label">密码</label>
+                        <input 
+                            type="password" 
+                            id="signUpPassword" 
+                            class="form-input" 
+                            required 
+                            autocomplete="new-password"
+                            placeholder="请设置密码（至少6位）"
+                        >
+                        <div class="form-error" id="signUpPasswordError"></div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="signUpPasswordConfirm" class="form-label">确认密码</label>
+                        <input 
+                            type="password" 
+                            id="signUpPasswordConfirm" 
+                            class="form-input" 
+                            required 
+                            autocomplete="new-password"
+                            placeholder="请再次输入密码"
+                        >
+                        <div class="form-error" id="signUpPasswordConfirmError"></div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="signUpSubmit" class="auth-btn auth-btn-primary">
+                            <span class="btn-text">注册</span>
+                            <span class="btn-loading" style="display: none;">注册中...</span>
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- 密码重置表单 -->
+                <form id="resetPasswordForm" class="auth-form" style="display: none;" novalidate>
+                    <div class="form-group">
+                        <label for="resetEmail" class="form-label">邮箱地址</label>
+                        <input 
+                            type="email" 
+                            id="resetEmail" 
+                            class="form-input" 
+                            required 
+                            autocomplete="email"
+                            placeholder="请输入注册邮箱地址"
+                        >
+                        <div class="form-error" id="resetEmailError"></div>
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" id="resetSubmit" class="auth-btn auth-btn-primary">
+                            <span class="btn-text">发送重置邮件</span>
+                            <span class="btn-loading" style="display: none;">发送中...</span>
+                        </button>
+                        
+                        <button type="button" id="backToSignInBtn" class="auth-btn-link">
+                            返回登录
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- 表单切换 -->
+                <div class="auth-switch">
+                    <p id="switchToSignUp" class="switch-text">
+                        还没有账户？<button type="button" class="auth-btn-link">立即注册</button>
+                    </p>
+                    <p id="switchToSignIn" class="switch-text" style="display: none;">
+                        已有账户？<button type="button" class="auth-btn-link">登录</button>
+                    </p>
+                </div>
+                
+                <!-- 认证状态提示 -->
+                <div id="authStatusMessage" class="auth-status-message" style="display: none;">
+                    <div class="status-icon"></div>
+                    <div class="status-text"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 全局通知容器 -->
+    <div id="notificationContainer" class="notification-container"></div>
+
+    <!-- Supabase Auth (可选依赖) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" 
+            onerror="console.log('Supabase not available, using anonymous mode')"></script>
+    
+    <!-- Supabase配置 (开发环境) -->
+    <script>
+        // 在生产环境中，请更换为实际的Supabase项目配置
+        window.SUPABASE_CONFIG = {
+            url: 'https://your-project.supabase.co',
+            anonKey: 'your-anon-key'
+        };
+    </script>
 
     <!-- JavaScript模块文件 -->
     <script src="js/utils.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/models.js"></script>
+    <script src="js/themeManager.js"></script>
+    <script src="js/accessibilityManager.js"></script>
+    <script src="js/supabaseClient.js"></script>
     <script src="js/touchHandler.js"></script>
+    <script src="js/authManager.js"></script>
+    <script src="js/dataMigrationManager.js"></script>
+    <script src="js/syncStatusUI.js"></script>
+    <script src="js/authUI.js"></script>
     <script src="js/taskManager.js"></script>
+    <script src="js/collaborationManager.js"></script>
+    <script src="js/collaborationUI.js"></script>
+    <script src="js/taskAssignment.js"></script>
+    <script src="js/realtimeManager.js"></script>
+    <script src="js/realtimeUI.js"></script>
+    <script src="js/searchFilterController.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

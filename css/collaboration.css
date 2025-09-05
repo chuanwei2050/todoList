@@ -1,0 +1,866 @@
+/**
+ * 协作分享功能样式表
+ * 为协作者管理、分享链接、权限控制等功能提供样式支持
+ */
+
+/* ============================================
+   模态框基础样式
+   ============================================ */
+   
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  background-color: var(--bg-color);
+  margin: 5% auto;
+  padding: 0;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 800px;
+  max-height: 80vh;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-30px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ============================================
+   模态框头部和底部
+   ============================================ */
+   
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-color);
+  background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-color-dark) 100%);
+  color: white;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+}
+
+.close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.modal-body {
+  padding: 24px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+/* ============================================
+   任务列表信息区域
+   ============================================ */
+   
+.task-list-info {
+  margin-bottom: 24px;
+  padding: 16px;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  border-left: 4px solid var(--primary-color);
+}
+
+.task-list-info h3 {
+  margin: 0 0 8px 0;
+  color: var(--text-color);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.task-list-info p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* ============================================
+   标签页样式
+   ============================================ */
+   
+.collaboration-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tab-btn:hover {
+  color: var(--primary-color);
+  background-color: var(--bg-hover);
+}
+
+.tab-btn.active {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--primary-color);
+}
+
+.badge {
+  background-color: var(--primary-color);
+  color: white;
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 10px;
+  min-width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.tab-btn.active .badge {
+  background-color: var(--primary-color-dark);
+}
+
+/* ============================================
+   标签页内容
+   ============================================ */
+   
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+/* ============================================
+   操作栏样式
+   ============================================ */
+   
+.action-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.action-bar input,
+.action-bar select {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-size: 0.9rem;
+  min-width: 140px;
+  flex: 1;
+}
+
+.action-bar input:focus,
+.action-bar select:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--primary-color-alpha);
+}
+
+.action-bar button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.primary-btn {
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+}
+
+.primary-btn:hover {
+  background-color: var(--primary-color-dark);
+  transform: translateY(-1px);
+}
+
+.secondary-btn {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+}
+
+.secondary-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--primary-color);
+}
+
+.danger-btn {
+  background-color: var(--danger-color);
+  color: white;
+  border: none;
+}
+
+.danger-btn:hover {
+  background-color: var(--danger-color-dark);
+}
+
+/* ============================================
+   协作者列表样式
+   ============================================ */
+   
+.collaborators-list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.collaborator-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  background-color: var(--bg-color);
+  transition: all 0.2s;
+}
+
+.collaborator-item:hover {
+  border-color: var(--primary-color);
+  box-shadow: 0 2px 8px var(--primary-color-alpha);
+}
+
+.collaborator-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.collaborator-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.collaborator-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.collaborator-details {
+  flex: 1;
+}
+
+.collaborator-name {
+  font-weight: 600;
+  color: var(--text-color);
+  margin-bottom: 2px;
+}
+
+.collaborator-email {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.collaborator-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.permission-select {
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.permission-select:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.remove-collaborator-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background-color: var(--danger-color);
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.remove-collaborator-btn:hover {
+  background-color: var(--danger-color-dark);
+  transform: scale(1.1);
+}
+
+/* ============================================
+   分享链接列表样式
+   ============================================ */
+   
+.share-links-list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.share-link-item {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  background-color: var(--bg-color);
+  overflow: hidden;
+}
+
+.share-link-info {
+  padding: 16px;
+}
+
+.share-link-url {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.share-link-url input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+  color: var(--text-color);
+  font-size: 0.9rem;
+  font-family: monospace;
+}
+
+.copy-btn {
+  padding: 8px 16px;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+  white-space: nowrap;
+}
+
+.copy-btn:hover {
+  background-color: var(--primary-color-dark);
+}
+
+.share-link-details {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.permission-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.permission-read {
+  background-color: var(--info-color);
+  color: white;
+}
+
+.permission-write {
+  background-color: var(--warning-color);
+  color: white;
+}
+
+.permission-admin {
+  background-color: var(--success-color);
+  color: white;
+}
+
+.created-date,
+.expires-date,
+.usage-count {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.share-link-actions {
+  padding: 12px 16px;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.revoke-link-btn {
+  padding: 6px 12px;
+  background-color: var(--danger-color);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: background-color 0.2s;
+}
+
+.revoke-link-btn:hover {
+  background-color: var(--danger-color-dark);
+}
+
+/* ============================================
+   分享模态框样式
+   ============================================ */
+   
+#share-modal .modal-content {
+  max-width: 500px;
+}
+
+.share-link-result {
+  margin-bottom: 20px;
+}
+
+.share-link-result label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.input-group input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+  color: var(--text-color);
+  font-family: monospace;
+  font-size: 0.9rem;
+}
+
+.input-group input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+}
+
+.share-details {
+  background-color: var(--bg-secondary);
+  padding: 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.share-details p {
+  margin: 0 0 8px 0;
+  font-size: 0.9rem;
+  color: var(--text-color);
+}
+
+.share-details p:last-child {
+  margin-bottom: 0;
+}
+
+.share-actions .tip {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ============================================
+   权限设置样式
+   ============================================ */
+   
+.permissions-settings {
+  max-width: 100%;
+}
+
+.permissions-settings h4 {
+  margin: 0 0 16px 0;
+  color: var(--text-color);
+  font-size: 1rem;
+}
+
+.permission-descriptions {
+  margin-bottom: 24px;
+}
+
+.permission-item {
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  background-color: var(--bg-secondary);
+  border-radius: 6px;
+  border-left: 4px solid var(--primary-color);
+}
+
+.permission-item strong {
+  color: var(--primary-color);
+  margin-right: 8px;
+}
+
+.list-settings {
+  margin-top: 24px;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  color: var(--text-color);
+}
+
+.checkbox-label input[type="checkbox"] {
+  margin: 0;
+}
+
+/* ============================================
+   通知系统样式
+   ============================================ */
+   
+.notification-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  max-width: 300px;
+}
+
+.notification {
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  animation: notificationSlideIn 0.3s ease-out;
+  cursor: pointer;
+}
+
+@keyframes notificationSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.notification-success {
+  background-color: var(--success-color);
+  color: white;
+}
+
+.notification-error {
+  background-color: var(--danger-color);
+  color: white;
+}
+
+.notification-warning {
+  background-color: var(--warning-color);
+  color: white;
+}
+
+.notification-info {
+  background-color: var(--info-color);
+  color: white;
+}
+
+/* ============================================
+   空状态样式
+   ============================================ */
+   
+.empty-state {
+  text-align: center;
+  color: var(--text-secondary);
+  font-style: italic;
+  padding: 40px 20px;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  margin: 20px 0;
+}
+
+.loading {
+  text-align: center;
+  color: var(--text-secondary);
+  font-style: italic;
+  padding: 20px;
+}
+
+/* ============================================
+   响应式设计
+   ============================================ */
+   
+@media (max-width: 768px) {
+  .modal-content {
+    width: 95%;
+    margin: 2% auto;
+    max-height: 95vh;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .action-bar {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .action-bar input,
+  .action-bar select,
+  .action-bar button {
+    min-width: auto;
+    width: 100%;
+  }
+
+  .collaboration-tabs {
+    flex-direction: column;
+  }
+
+  .tab-btn {
+    flex: none;
+    padding: 16px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .tab-btn.active::after {
+    display: none;
+  }
+
+  .collaborator-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .collaborator-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .share-link-url {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .share-link-details {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+  }
+
+  .notification-container {
+    left: 10px;
+    right: 10px;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .modal-content {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    max-height: none;
+  }
+
+  .modal-header h2 {
+    font-size: 1.1rem;
+  }
+
+  .task-list-info {
+    padding: 12px;
+  }
+
+  .collaborator-avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .badge {
+    font-size: 0.7rem;
+    padding: 1px 4px;
+  }
+}
+
+/* ============================================
+   深色主题适配
+   ============================================ */
+   
+@media (prefers-color-scheme: dark) {
+  .modal {
+    background-color: rgba(0, 0, 0, 0.7);
+  }
+  
+  .modal-header {
+    background: linear-gradient(135deg, #1a365d 0%, #2c5282 100%);
+  }
+  
+  .notification {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* ============================================
+   协作按钮样式（用于主界面）
+   ============================================ */
+   
+.collaboration-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+
+.collaboration-trigger:hover {
+  background-color: var(--primary-color-dark);
+  transform: translateY(-1px);
+}
+
+.collaboration-trigger .icon {
+  font-size: 1rem;
+}
+
+.collaboration-indicator {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  background-color: var(--success-color);
+  border: 2px solid white;
+  border-radius: 50%;
+  font-size: 0;
+}
+
+/* ============================================
+   动画效果
+   ============================================ */
+   
+.collaborator-item,
+.share-link-item {
+  animation: itemFadeIn 0.3s ease-out;
+}
+
+@keyframes itemFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.permission-select,
+.copy-btn,
+.revoke-link-btn {
+  transition: all 0.2s ease;
+}
+
+.permission-select:focus,
+.copy-btn:active,
+.revoke-link-btn:active {
+  transform: scale(0.98);
+}

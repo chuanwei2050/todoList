@@ -46,6 +46,160 @@
   padding-inline: var(--mobile-padding);
 }
 
+/* ===== 现代响应式布局优化 ===== */
+
+/* 头部响应式优化 */
+.app-header .header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.header-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-toggle-container {
+  flex-shrink: 0;
+}
+
+/* 用户状态区域响应式 */
+.user-status-area {
+  flex-shrink: 0;
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+/* 任务输入区域响应式优化 */
+.task-input-container {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* 优先级选择器响应式 */
+.priority-selector-container {
+  position: relative;
+  min-width: 100px;
+}
+
+.priority-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-base);
+  box-shadow: var(--shadow-lg);
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 搜索筛选区域响应式 */
+.search-input-container {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.search-input-wrapper {
+  position: relative;
+  min-width: 0;
+}
+
+/* 筛选面板响应式 */
+.filter-panel {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-base);
+  padding: var(--space-4);
+  margin-top: var(--space-3);
+  box-shadow: var(--shadow-base);
+}
+
+.filter-section {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.filter-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.filter-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+}
+
+.filter-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-color);
+}
+
+/* 任务列表响应式优化 */
+.task-lists-section {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.task-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.task-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-base);
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+/* Container Queries 支持 */
+@supports (container-type: inline-size) {
+  .app-container {
+    container-type: inline-size;
+    container-name: app;
+  }
+
+  @container app (min-width: 768px) {
+    .user-status-area {
+      width: auto;
+      margin-top: 0;
+    }
+    
+    .header-content {
+      align-items: center;
+    }
+    
+    .filter-section {
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+    
+    .filter-actions {
+      grid-template-columns: auto auto;
+      justify-content: end;
+    }
+  }
+}
+
 /* ===== 极小屏设备 (320px 及以下) ===== */
 @media (max-width: 320px) {
   :root {
@@ -96,6 +250,38 @@
     height: var(--touch-target-min);
     font-size: var(--text-base);
     flex-shrink: 0;
+  }
+  
+  /* 移动端优先级选择器优化 */
+  .priority-selector {
+    padding: var(--space-2);
+    min-width: 70px;
+    min-height: var(--touch-target-min);
+    font-size: var(--font-size-xs);
+  }
+  
+  .priority-selector .priority-text {
+    display: none; /* 移动端只显示图标 */
+  }
+  
+  .priority-selector .priority-icon {
+    font-size: 18px;
+  }
+  
+  .priority-dropdown {
+    left: -10px;
+    right: -10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  }
+  
+  .priority-option {
+    padding: var(--space-3);
+    min-height: var(--touch-target-min);
+    font-size: var(--font-size-sm);
+  }
+  
+  .priority-option .priority-icon {
+    font-size: 18px;
   }
   
   /* 任务列表紧凑化 */

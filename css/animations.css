@@ -1,0 +1,386 @@
+/**
+ * 现代动画和微交互系统
+ * 包含页面加载动画、任务操作动画、状态变化动画等
+ */
+
+/* ===== 动画基础设置 ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ===== 页面加载动画 ===== */
+.app-container {
+  animation: fadeInUp var(--duration-slow) var(--ease-out);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===== 任务项动画 ===== */
+.task-item {
+  animation: slideInFromLeft var(--duration-normal) var(--ease-out);
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-item:hover {
+  transform: translateX(2px);
+  box-shadow: var(--shadow-md);
+}
+
+@keyframes slideInFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 任务完成动画 */
+.task-item.completing {
+  animation: taskComplete var(--duration-normal) var(--ease-in-out);
+}
+
+@keyframes taskComplete {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.02);
+    background-color: var(--success-light);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 任务删除动画 */
+.task-item.deleting {
+  animation: taskDelete var(--duration-normal) var(--ease-in) forwards;
+}
+
+@keyframes taskDelete {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    max-height: 4rem;
+    margin-bottom: var(--space-3);
+  }
+  50% {
+    opacity: 0.5;
+    transform: translateX(20px) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(40px) scale(0.95);
+    max-height: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* ===== 按钮微交互 ===== */
+.add-task-btn,
+.clear-completed-btn,
+.theme-toggle-btn,
+.priority-selector,
+.filter-action-btn {
+  transition: all var(--duration-fast) var(--ease-out);
+  position: relative;
+  overflow: hidden;
+}
+
+.add-task-btn:hover,
+.clear-completed-btn:hover,
+.theme-toggle-btn:hover,
+.priority-selector:hover,
+.filter-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.add-task-btn:active,
+.clear-completed-btn:active,
+.theme-toggle-btn:active,
+.priority-selector:active,
+.filter-action-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 按钮涟漪效果 */
+.btn-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-ripple::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translate(-50%, -50%);
+  transition: width var(--duration-normal) var(--ease-out), 
+              height var(--duration-normal) var(--ease-out);
+}
+
+.btn-ripple:active::before {
+  width: 200px;
+  height: 200px;
+}
+
+/* ===== 输入框焦点动画 ===== */
+.task-input,
+.search-input {
+  position: relative;
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-input:focus,
+.search-input:focus {
+  transform: scale(1.01);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* ===== 下拉菜单动画 ===== */
+.priority-dropdown,
+.filter-panel,
+.user-dropdown {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.95);
+  transition: all var(--duration-fast) var(--ease-out);
+  transform-origin: top;
+}
+
+.priority-dropdown.show,
+.filter-panel.show,
+.user-dropdown.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* ===== 加载状态动画 ===== */
+.loading-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--border-color);
+  border-radius: 50%;
+  border-top-color: var(--primary-color);
+  animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== 通知动画 ===== */
+.notification {
+  animation: notificationSlideIn var(--duration-normal) var(--ease-out);
+}
+
+.notification.removing {
+  animation: notificationSlideOut var(--duration-normal) var(--ease-in) forwards;
+}
+
+@keyframes notificationSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes notificationSlideOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+/* ===== 主题切换动画 ===== */
+html.theme-transitioning {
+  transition: background-color var(--duration-normal) var(--ease-out),
+              color var(--duration-normal) var(--ease-out);
+}
+
+html.theme-transitioning * {
+  transition: background-color var(--duration-normal) var(--ease-out),
+              color var(--duration-normal) var(--ease-out),
+              border-color var(--duration-normal) var(--ease-out),
+              box-shadow var(--duration-normal) var(--ease-out) !important;
+}
+
+/* ===== 优先级指示器动画 ===== */
+.priority-icon {
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-item:hover .priority-icon {
+  transform: scale(1.1);
+}
+
+.priority-urgent .priority-icon {
+  animation: urgentPulse 2s ease-in-out infinite;
+}
+
+@keyframes urgentPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+/* ===== 搜索结果高亮动画 ===== */
+.search-highlight {
+  background: linear-gradient(90deg, transparent, var(--warning-light), transparent);
+  animation: highlightSweep var(--duration-slow) var(--ease-out);
+}
+
+@keyframes highlightSweep {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* ===== 空状态动画 ===== */
+.empty-state {
+  animation: fadeInScale var(--duration-slow) var(--ease-out);
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ===== 计数器数字变化动画 ===== */
+.task-count {
+  transition: all var(--duration-fast) var(--ease-out);
+}
+
+.task-count.updating {
+  animation: counterUpdate var(--duration-normal) var(--ease-out);
+}
+
+@keyframes counterUpdate {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+    color: var(--primary-color);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ===== 滑动手势动画 ===== */
+.task-item.swipe-left {
+  transform: translateX(-60px);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.task-item.swipe-right {
+  transform: translateX(60px);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.task-item.swipe-action {
+  background: var(--success-light);
+}
+
+.task-item.swipe-delete {
+  background: var(--danger-light);
+}
+
+/* ===== 焦点指示器增强 ===== */
+.focus-ring:focus {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+  border-radius: var(--radius-base);
+}
+
+/* ===== 悬浮提示动画 ===== */
+.tooltip {
+  opacity: 0;
+  transform: translateY(5px);
+  transition: all var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.tooltip.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== 响应式动画优化 ===== */
+@media (max-width: 768px) {
+  .task-item:hover {
+    transform: none;
+  }
+  
+  .add-task-btn:hover,
+  .clear-completed-btn:hover,
+  .theme-toggle-btn:hover,
+  .priority-selector:hover,
+  .filter-action-btn:hover {
+    transform: none;
+  }
+}
+
+/* ===== 高对比度模式适配 ===== */
+@media (prefers-contrast: high) {
+  .task-item:hover {
+    box-shadow: 0 0 0 2px var(--primary-color);
+  }
+  
+  .search-highlight {
+    background: var(--warning-color);
+    color: var(--text-primary);
+  }
+}

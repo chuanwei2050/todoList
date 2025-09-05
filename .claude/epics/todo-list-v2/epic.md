@@ -1,10 +1,11 @@
 ---
 name: todo-list-v2
-status: backlog
+status: completed
 created: 2025-09-05T08:41:59Z
-progress: 0%
+progress: 100%
 prd: .claude/prds/todo-list-v2.md
 github: https://github.com/chuanwei2050/todoList/issues/10
+completed: 2025-09-05T11:01:34Z
 ---
 
 # Epic: todo-list-v2
