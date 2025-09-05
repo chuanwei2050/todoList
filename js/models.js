@@ -7,7 +7,7 @@
  * 任务数据模型类
  */
 class Task {
-  constructor(text, id = null) {
+  constructor(text, id = null, priority = 'medium') {
     // 验证输入参数
     if (!text || typeof text !== 'string') {
       throw new Error('Task text is required and must be a string');
@@ -17,10 +17,15 @@ class Task {
     if (!this.isValidText(cleanText)) {
       throw new Error('Task text is invalid or too long');
     }
+
+    if (!Task.isValidPriority(priority)) {
+      throw new Error('Priority must be one of: high, medium, low');
+    }
     
     this.id = id || this.generateId();
     this.text = cleanText;
     this.completed = false;
+    this.priority = priority;
     this.createdAt = Date.now();
     this.completedAt = null;
     
@@ -55,6 +60,16 @@ class Task {
     return `task_${timestamp}_${randomPart}_${counterPart}`;
   }
   
+  /**
+   * 验证优先级
+   * @param {string} priority - 优先级
+   * @returns {boolean} 是否有效
+   */
+  static isValidPriority(priority) {
+    const validPriorities = ['high', 'medium', 'low'];
+    return validPriorities.includes(priority);
+  }
+
   /**
    * 验证任务文本
    * @param {string} text - 文本内容
@@ -123,6 +138,19 @@ class Task {
     }
     return false;
   }
+
+  /**
+   * 更新任务优先级
+   * @param {string} newPriority - 新优先级
+   * @returns {boolean} 是否更新成功
+   */
+  updatePriority(newPriority) {
+    if (Task.isValidPriority(newPriority)) {
+      this.priority = newPriority;
+      return true;
+    }
+    return false;
+  }
   
   /**
    * 检查任务是否过期（对于有截止时间的任务）
@@ -184,6 +212,7 @@ class Task {
       id: this.id,
       text: this.text,
       completed: this.completed,
+      priority: this.priority,
       createdAt: this.createdAt,
       completedAt: this.completedAt,
       version: this.version
@@ -217,15 +246,19 @@ class Task {
       }
     }
     
-    // 创建新实例
-    const task = new Task(data.text, data.id);
+    // 创建新实例 (如果没有priority字段，使用默认值)
+    const priority = data.priority && Task.isValidPriority(data.priority) ? data.priority : 'medium';
+    const task = new Task(data.text, data.id, priority);
     
     // 恢复状态
     if (typeof data.completed === 'boolean') {
       task.completed = data.completed;
     }
     
-    if (typeof data.createdAt === 'number' && data.createdAt > 0) {
+    // 恢复创建时间（如果提供的话）
+    if (typeof data.createdAt === 'number' && data.createdAt > 0 && data.createdAt !== task.createdAt) {
+      // 先删除属性再重新定义
+      delete task.createdAt;
       Object.defineProperty(task, 'createdAt', {
         value: data.createdAt,
         writable: false,

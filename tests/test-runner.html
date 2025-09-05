@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TodoList 数据层测试</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .header {
+            text-align: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .test-output {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .console-output {
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #f0f0f0;
+            min-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        
+        .test-controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        .btn:hover {
+            background: #0056b3;
+        }
+        
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        
+        .status.running {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status.passed {
+            background: #d1edff;
+            color: #004085;
+        }
+        
+        .status.failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .info {
+            margin-top: 10px;
+            padding: 15px;
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>TodoList 数据层测试</h1>
+        <p>测试Task模型、TaskManager、Storage等核心功能</p>
+    </div>
+    
+    <div class="test-output">
+        <div class="test-controls">
+            <button id="runTestsBtn" class="btn">运行测试</button>
+            <button id="clearConsoleBtn" class="btn">清空控制台</button>
+            <span id="testStatus" class="status">等待运行</span>
+        </div>
+        <div id="console" class="console-output">点击"运行测试"开始测试...</div>
+    </div>
+    
+    <div class="info">
+        <h3>测试说明</h3>
+        <ul>
+            <li><strong>Task模型测试</strong>: 验证任务创建、状态切换、文本更新、序列化等功能</li>
+            <li><strong>AppState测试</strong>: 验证应用状态管理、设置更新、统计信息等</li>
+            <li><strong>Storage测试</strong>: 验证LocalStorage封装、数据验证、错误恢复等</li>
+            <li><strong>TaskManager集成测试</strong>: 验证完整的任务管理功能、批量操作、导入导出等</li>
+        </ul>
+        <p><strong>注意</strong>: 测试会清理localStorage中的todolist相关数据，请确保没有重要数据需要保留。</p>
+    </div>
+
+    <!-- 加载依赖文件 -->
+    <script src="../js/utils.js"></script>
+    <script src="../js/storage.js"></script>
+    <script src="../js/models.js"></script>
+    <script src="../js/taskManager.js"></script>
+    
+    <!-- 测试文件 -->
+    <script src="data-layer.test.js"></script>
+    
+    <script>
+        // 重定向console输出到页面
+        const consoleElement = document.getElementById('console');
+        const runTestsBtn = document.getElementById('runTestsBtn');
+        const clearConsoleBtn = document.getElementById('clearConsoleBtn');
+        const testStatus = document.getElementById('testStatus');
+        
+        let isTestRunning = false;
+        
+        // 保存原始console方法
+        const originalConsole = {
+            log: console.log,
+            error: console.error,
+            warn: console.warn,
+            info: console.info
+        };
+        
+        // 创建自定义console输出
+        function createConsoleProxy(type, color) {
+            return function(...args) {
+                const message = args.join(' ');
+                const timestamp = new Date().toLocaleTimeString();
+                const colorStyle = `color: ${color}`;
+                
+                // 输出到原始console
+                originalConsole[type](...args);
+                
+                // 输出到页面
+                const logEntry = document.createElement('div');
+                logEntry.style.color = color;
+                logEntry.textContent = `[${timestamp}] ${message}`;
+                consoleElement.appendChild(logEntry);
+                
+                // 自动滚动到底部
+                consoleElement.scrollTop = consoleElement.scrollHeight;
+            };
+        }
+        
+        // 替换console方法
+        console.log = createConsoleProxy('log', '#90ee90');
+        console.error = createConsoleProxy('error', '#ff6b6b');
+        console.warn = createConsoleProxy('warn', '#ffd93d');
+        console.info = createConsoleProxy('info', '#74c0fc');
+        
+        // 运行测试按钮事件
+        runTestsBtn.addEventListener('click', async () => {
+            if (isTestRunning) return;
+            
+            isTestRunning = true;
+            runTestsBtn.disabled = true;
+            testStatus.textContent = '测试运行中...';
+            testStatus.className = 'status running';
+            
+            // 清空控制台
+            consoleElement.innerHTML = '';
+            
+            try {
+                // 检查依赖
+                if (typeof window.TodoModels === 'undefined' || 
+                    typeof window.TodoStorage === 'undefined' || 
+                    typeof window.TodoTaskManager === 'undefined') {
+                    throw new Error('测试依赖未加载完成');
+                }
+                
+                console.log('开始运行数据层测试...');
+                
+                // 这里测试已经通过全局事件自动运行了
+                // 等待测试完成
+                await new Promise(resolve => {
+                    const checkComplete = () => {
+                        // 检查控制台是否显示测试完成
+                        if (consoleElement.textContent.includes('测试完成:')) {
+                            resolve();
+                        } else {
+                            setTimeout(checkComplete, 100);
+                        }
+                    };
+                    checkComplete();
+                });
+                
+                // 判断测试结果
+                const consoleText = consoleElement.textContent;
+                const failed = /(\d+) 失败/.exec(consoleText);
+                const failedCount = failed ? parseInt(failed[1]) : 0;
+                
+                if (failedCount === 0) {
+                    testStatus.textContent = '所有测试通过 ✓';
+                    testStatus.className = 'status passed';
+                } else {
+                    testStatus.textContent = `有 ${failedCount} 个测试失败 ✗`;
+                    testStatus.className = 'status failed';
+                }
+                
+            } catch (error) {
+                console.error('测试运行失败:', error.message);
+                testStatus.textContent = '测试运行失败';
+                testStatus.className = 'status failed';
+            } finally {
+                isTestRunning = false;
+                runTestsBtn.disabled = false;
+            }
+        });
+        
+        // 清空控制台按钮事件
+        clearConsoleBtn.addEventListener('click', () => {
+            consoleElement.innerHTML = '控制台已清空...';
+            testStatus.textContent = '等待运行';
+            testStatus.className = 'status';
+        });
+        
+        // 页面加载完成后的初始化
+        window.addEventListener('load', () => {
+            console.info('测试页面加载完成');
+            console.info('依赖状态:');
+            console.info('- TodoUtils:', typeof window.TodoUtils !== 'undefined' ? '✓' : '✗');
+            console.info('- TodoStorage:', typeof window.TodoStorage !== 'undefined' ? '✓' : '✗');
+            console.info('- TodoModels:', typeof window.TodoModels !== 'undefined' ? '✓' : '✗');
+            console.info('- TodoTaskManager:', typeof window.TodoTaskManager !== 'undefined' ? '✓' : '✗');
+            
+            if (typeof window.TodoModels !== 'undefined' && 
+                typeof window.TodoStorage !== 'undefined' && 
+                typeof window.TodoTaskManager !== 'undefined') {
+                console.info('所有依赖加载成功，可以开始测试');
+                runTestsBtn.style.background = '#28a745';
+            } else {
+                console.error('依赖加载不完整，请检查文件路径');
+                runTestsBtn.disabled = true;
+            }
+        });
+    </script>
+</body>
+</html>
