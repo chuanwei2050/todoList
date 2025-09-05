@@ -18,7 +18,12 @@
       "WebFetch(domain:)",
       "WebFetch(domain:task-coordinator.internal)",
       "Bash(python:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(gh repo view:*)",
+      "Bash(git tag:*)",
+      "Bash(for:*)"
     ],
     "deny": [],
     "ask": []
