@@ -1,3 +1,11 @@
+---
+issue: 6
+stream: main
+status: completed
+created: 2025-09-04T08:30:00Z
+completed: 2025-09-04T08:37:33Z
+---
+
 # Issue #6 - 基础架构搭建 - 进度更新
 
 ## 任务概述

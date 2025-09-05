@@ -1,3 +1,9 @@
+---
+type: mapping
+created: 2025-09-04T08:17:28Z
+updated: 2025-09-04T08:17:28Z
+---
+
 # GitHub Issue Mapping
 
 Epic: #1 - https://github.com/chuanwei2050/todoList/issues/1
