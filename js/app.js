@@ -13,6 +13,12 @@ document.addEventListener('DOMContentLoaded', function() {
     return;
   }
   
+  // 检查TouchHandler是否可用
+  if (typeof TouchHandler === 'undefined') {
+    console.error('TouchHandler is not available. Please ensure touchHandler.js is loaded first.');
+    return;
+  }
+  
   // 引入工具函数
   const {
     STORAGE_KEYS,
@@ -37,279 +43,12 @@ document.addEventListener('DOMContentLoaded', function() {
     showErrorMessage
   } = TodoUtils;
 
-  /**
-   * 任务数据模型类
-   */
-  class Task {
-    constructor(text, id = null) {
-      this.id = id || generateTaskId();
-      this.text = sanitizeTaskText(text);
-      this.completed = false;
-      this.createdAt = getCurrentTimestamp();
-      this.completedAt = null;
-    }
-    
-    /**
-     * 标记任务为完成
-     */
-    complete() {
-      this.completed = true;
-      this.completedAt = getCurrentTimestamp();
-    }
-    
-    /**
-     * 标记任务为未完成
-     */
-    uncomplete() {
-      this.completed = false;
-      this.completedAt = null;
-    }
-    
-    /**
-     * 更新任务文本
-     * @param {string} newText - 新文本
-     */
-    updateText(newText) {
-      const cleanText = sanitizeTaskText(newText);
-      if (isValidTaskText(cleanText)) {
-        this.text = cleanText;
-        return true;
-      }
-      return false;
-    }
-    
-    /**
-     * 转换为普通对象用于存储
-     * @returns {Object} 普通对象
-     */
-    toJSON() {
-      return {
-        id: this.id,
-        text: this.text,
-        completed: this.completed,
-        createdAt: this.createdAt,
-        completedAt: this.completedAt
-      };
-    }
-    
-    /**
-     * 从普通对象创建Task实例
-     * @param {Object} data - 任务数据
-     * @returns {Task} Task实例
-     */
-    static fromJSON(data) {
-      const task = new Task(data.text, data.id);
-      task.completed = data.completed || false;
-      task.createdAt = data.createdAt || getCurrentTimestamp();
-      task.completedAt = data.completedAt || null;
-      return task;
-    }
-  }
-
-  /**
-   * 任务管理器类 - 负责数据管理和持久化
-   */
-  class TaskManager {
-    constructor() {
-      this.tasks = [];
-      this.filter = FILTER_TYPES.ALL;
-      this.storageAvailable = isStorageAvailable();
-      
-      // 如果存储不可用，显示警告
-      if (!this.storageAvailable) {
-        console.warn('LocalStorage is not available. Data will not persist between sessions.');
-      }
-      
-      this.loadFromStorage();
-    }
-    
-    /**
-     * 从存储加载数据
-     */
-    loadFromStorage() {
-      if (!this.storageAvailable) return;
-      
-      const tasksData = getFromStorage(STORAGE_KEYS.TASKS, []);
-      const appState = getFromStorage(STORAGE_KEYS.APP_STATE, {});
-      
-      // 恢复任务数据
-      this.tasks = tasksData.map(taskData => {
-        try {
-          return Task.fromJSON(taskData);
-        } catch (error) {
-          console.warn('Failed to restore task:', taskData, error);
-          return null;
-        }
-      }).filter(task => task !== null);
-      
-      // 恢复应用状态
-      this.filter = appState.filter || FILTER_TYPES.ALL;
-      
-      console.log(`Loaded ${this.tasks.length} tasks from storage`);
-    }
-    
-    /**
-     * 保存数据到存储
-     */
-    saveToStorage() {
-      if (!this.storageAvailable) return false;
-      
-      const tasksData = this.tasks.map(task => task.toJSON());
-      const appState = {
-        filter: this.filter,
-        lastUpdated: getCurrentTimestamp()
-      };
-      
-      const tasksSaved = saveToStorage(STORAGE_KEYS.TASKS, tasksData);
-      const stateSaved = saveToStorage(STORAGE_KEYS.APP_STATE, appState);
-      
-      return tasksSaved && stateSaved;
-    }
-    
-    /**
-     * 添加新任务
-     * @param {string} text - 任务文本
-     * @returns {Task|null} 创建的任务或null
-     */
-    addTask(text) {
-      if (!isValidTaskText(text)) {
-        showErrorMessage('任务内容不能为空且不能超过200个字符');
-        return null;
-      }
-      
-      const task = new Task(text);
-      this.tasks.unshift(task); // 新任务添加到顶部
-      this.saveToStorage();
-      
-      console.log('Task added:', task.toJSON());
-      return task;
-    }
-    
-    /**
-     * 删除任务
-     * @param {string} taskId - 任务ID
-     * @returns {boolean} 是否删除成功
-     */
-    deleteTask(taskId) {
-      const initialLength = this.tasks.length;
-      this.tasks = removeById(this.tasks, taskId);
-      
-      if (this.tasks.length < initialLength) {
-        this.saveToStorage();
-        console.log('Task deleted:', taskId);
-        return true;
-      }
-      
-      return false;
-    }
-    
-    /**
-     * 切换任务完成状态
-     * @param {string} taskId - 任务ID
-     * @returns {Task|null} 更新后的任务或null
-     */
-    toggleTask(taskId) {
-      const task = findById(this.tasks, taskId);
-      if (!task) return null;
-      
-      if (task.completed) {
-        task.uncomplete();
-      } else {
-        task.complete();
-      }
-      
-      this.saveToStorage();
-      console.log('Task toggled:', task.toJSON());
-      return task;
-    }
-    
-    /**
-     * 更新任务文本
-     * @param {string} taskId - 任务ID
-     * @param {string} newText - 新文本
-     * @returns {Task|null} 更新后的任务或null
-     */
-    updateTask(taskId, newText) {
-      const task = findById(this.tasks, taskId);
-      if (!task) return null;
-      
-      if (task.updateText(newText)) {
-        this.saveToStorage();
-        console.log('Task updated:', task.toJSON());
-        return task;
-      }
-      
-      showErrorMessage('任务内容不能为空且不能超过200个字符');
-      return null;
-    }
-    
-    /**
-     * 清除所有已完成的任务
-     * @returns {number} 清除的任务数量
-     */
-    clearCompleted() {
-      const initialLength = this.tasks.length;
-      this.tasks = this.tasks.filter(task => !task.completed);
-      
-      const clearedCount = initialLength - this.tasks.length;
-      if (clearedCount > 0) {
-        this.saveToStorage();
-        console.log(`Cleared ${clearedCount} completed tasks`);
-      }
-      
-      return clearedCount;
-    }
-    
-    /**
-     * 获取过滤后的任务列表
-     * @param {string} filter - 过滤类型
-     * @returns {Task[]} 过滤后的任务数组
-     */
-    getFilteredTasks(filter = this.filter) {
-      switch (filter) {
-        case FILTER_TYPES.ACTIVE:
-          return this.tasks.filter(task => !task.completed);
-        case FILTER_TYPES.COMPLETED:
-          return this.tasks.filter(task => task.completed);
-        case FILTER_TYPES.ALL:
-        default:
-          return this.tasks;
-      }
-    }
-    
-    /**
-     * 获取活跃任务
-     * @returns {Task[]} 活跃任务数组
-     */
-    getActiveTasks() {
-      return this.tasks.filter(task => !task.completed);
-    }
-    
-    /**
-     * 获取已完成任务
-     * @returns {Task[]} 已完成任务数组
-     */
-    getCompletedTasks() {
-      return this.tasks.filter(task => task.completed);
-    }
-    
-    /**
-     * 获取任务统计信息
-     * @returns {Object} 统计信息
-     */
-    getStats() {
-      const activeTasks = this.getActiveTasks();
-      const completedTasks = this.getCompletedTasks();
-      
-      return {
-        total: this.tasks.length,
-        active: activeTasks.length,
-        completed: completedTasks.length,
-        completionRate: this.tasks.length > 0 ? 
-          Math.round((completedTasks.length / this.tasks.length) * 100) : 0
-      };
-    }
-  }
+  // 导入数据模型和任务管理器
+  const { Task, AppState } = window.TodoModels;
+  const { TaskManager } = window.TodoTaskManager;
+  
+  // 导入触摸处理器
+  const { SwipeGestureHandler, LongPressGestureHandler, TouchFeedbackHandler } = TouchHandler;
 
   /**
    * 应用程序主类 - 负责UI管理和用户交互
@@ -344,12 +83,41 @@ document.addEventListener('DOMContentLoaded', function() {
       
       this.bindEvents();
       this.bindMobileEvents();
+      this.setupTouchFeedback();
       this.render();
       
       // 自动聚焦输入框
       this.elements.taskInput.focus();
       
       console.log('TodoApp initialized successfully');
+    }
+    
+    /**
+     * 设置触摸反馈
+     */
+    setupTouchFeedback() {
+      // 为主要按钮添加触摸反馈
+      new TouchFeedbackHandler(this.elements.addTaskBtn, {
+        ripple: true,
+        haptic: true,
+        visual: true
+      });
+      
+      new TouchFeedbackHandler(this.elements.clearCompletedBtn, {
+        ripple: true,
+        haptic: true,
+        visual: true
+      });
+      
+      // 为已完成任务折叠按钮添加触摸反馈
+      const completedTitle = this.elements.completedTasksDetails.querySelector('summary');
+      if (completedTitle) {
+        new TouchFeedbackHandler(completedTitle, {
+          haptic: true,
+          visual: true,
+          ripple: false
+        });
+      }
     }
     
     /**
@@ -387,6 +155,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (this.currentEditingTask) {
           e.preventDefault();
           e.returnValue = '您正在编辑任务，确定要离开吗？';
+        }
+        
+        // 清理所有内存引用
+        this.cleanup();
+      });
+      
+      // 页面隐藏时清理内存
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          // 清理不活跃的元素
+          this.cleanupInactiveElements();
         }
       });
     }
@@ -622,7 +401,9 @@ document.addEventListener('DOMContentLoaded', function() {
      */
     renderActiveTasks() {
       const activeTasks = this.taskManager.getActiveTasks();
-      this.elements.activeTaskList.innerHTML = '';
+      
+      // 清理旧的任务元素和触摸处理器
+      this.cleanupTaskList(this.elements.activeTaskList);
       
       activeTasks.forEach(task => {
         const taskElement = this.createTaskElement(task, false);
@@ -635,7 +416,9 @@ document.addEventListener('DOMContentLoaded', function() {
      */
     renderCompletedTasks() {
       const completedTasks = this.taskManager.getCompletedTasks();
-      this.elements.completedTaskList.innerHTML = '';
+      
+      // 清理旧的任务元素和触摸处理器
+      this.cleanupTaskList(this.elements.completedTaskList);
       
       completedTasks.forEach(task => {
         const taskElement = this.createTaskElement(task, true);
@@ -709,144 +492,276 @@ document.addEventListener('DOMContentLoaded', function() {
         this.handleDeleteTask(task.id);
       });
       
-      // 绑定触摸事件
-      this.bindTouchEvents(li, task.id);
+      // 绑定增强的触摸事件
+      this.bindEnhancedTouchEvents(li, task.id);
       
       return li;
     }
     
     /**
-     * 绑定触摸事件
+     * 绑定增强的触摸事件
      * @param {Element} element - 任务元素
      * @param {string} taskId - 任务ID
      */
-    bindTouchEvents(element, taskId) {
-      let touchStartX = 0;
-      let touchStartY = 0;
-      let touchStartTime = 0;
-      let isSwipeActive = false;
-      let longPressTimer = null;
-      
-      // 触摸开始
-      element.addEventListener('touchstart', (e) => {
-        const touch = e.touches[0];
-        touchStartX = touch.clientX;
-        touchStartY = touch.clientY;
-        touchStartTime = Date.now();
-        isSwipeActive = false;
-        
-        // 长按定时器
-        longPressTimer = setTimeout(() => {
-          if (!isSwipeActive) {
-            element.classList.add('long-press');
-            // 触觉反馈 (iOS)
-            if ('vibrate' in navigator) {
-              navigator.vibrate(50);
-            }
+    bindEnhancedTouchEvents(element, taskId) {
+      // 滑动手势处理器
+      const swipeHandler = new SwipeGestureHandler(element, {
+        onSwipeLeft: (deltaX, velocity) => {
+          // 左滑删除，添加删除确认效果
+          this.handleSwipeDelete(element, taskId, velocity);
+        },
+        onSwipeRight: (deltaX, velocity) => {
+          // 右滑切换完成状态
+          this.handleToggleTask(taskId);
+          this.resetSwipeState(element);
+          
+          // 根据速度提供不同的触觉反馈
+          if ('vibrate' in navigator) {
+            const vibrationPattern = velocity > 0.5 ? [30, 20, 30] : [20];
+            navigator.vibrate(vibrationPattern);
           }
-        }, 500);
-      });
-      
-      // 触摸移动
-      element.addEventListener('touchmove', (e) => {
-        if (!touchStartX) return;
-        
-        const touch = e.touches[0];
-        const deltaX = touch.clientX - touchStartX;
-        const deltaY = touch.clientY - touchStartY;
-        
-        // 判断是否为水平滑动
-        if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 10) {
-          isSwipeActive = true;
-          clearTimeout(longPressTimer);
-          element.classList.remove('long-press');
-          
-          // 防止页面滚动
-          e.preventDefault();
-          
-          // 添加滑动状态
-          element.classList.add('swiping');
-          
-          // 限制滑动距离
-          const maxSwipe = 80;
-          const boundedDelta = Math.max(-maxSwipe, Math.min(maxSwipe, deltaX));
-          
-          if (boundedDelta < -20) {
-            element.classList.add('swipe-left');
-            element.classList.remove('swipe-right');
-          } else if (boundedDelta > 20) {
-            element.classList.add('swipe-right');
-            element.classList.remove('swipe-left');
-          } else {
-            element.classList.remove('swipe-left', 'swipe-right');
-          }
-          
-          // 应用变换
-          element.style.transform = `translateX(${boundedDelta}px)`;
-        }
-      });
-      
-      // 触摸结束
-      element.addEventListener('touchend', (e) => {
-        clearTimeout(longPressTimer);
-        element.classList.remove('long-press', 'swiping');
-        
-        if (isSwipeActive) {
-          const touch = e.changedTouches[0];
-          const deltaX = touch.clientX - touchStartX;
-          const touchDuration = Date.now() - touchStartTime;
-          
-          // 判断滑动操作
-          if (Math.abs(deltaX) > 40 || (Math.abs(deltaX) > 20 && touchDuration < 300)) {
-            if (deltaX < -40) {
-              // 左滑删除
-              this.handleSwipeDelete(element, taskId);
-            } else {
-              // 右滑完成/取消完成
-              this.handleToggleTask(taskId);
-              this.resetSwipeState(element);
-            }
-          } else {
-            // 未达到滑动阈值，重置状态
+        },
+        onSwipeMove: (transform, deltaX) => {
+          // 实时更新滑动状态
+          this.updateSwipeVisualFeedback(element, transform, deltaX);
+        },
+        onSwipeEnd: (deltaX, velocity, shouldTrigger) => {
+          if (!shouldTrigger) {
             this.resetSwipeState(element);
           }
+        },
+        onSwipeCancel: () => {
+          this.resetSwipeState(element);
         }
-        
-        // 重置状态
-        touchStartX = 0;
-        touchStartY = 0;
-        touchStartTime = 0;
-        isSwipeActive = false;
       });
       
-      // 触摸取消
-      element.addEventListener('touchcancel', () => {
-        clearTimeout(longPressTimer);
-        element.classList.remove('long-press', 'swiping');
-        this.resetSwipeState(element);
-        
-        touchStartX = 0;
-        touchStartY = 0;
-        touchStartTime = 0;
-        isSwipeActive = false;
+      // 长按手势处理器
+      const longPressHandler = new LongPressGestureHandler(element, {
+        onLongPress: () => {
+          // 长按显示详细操作菜单或编辑模式
+          this.handleLongPress(taskId, element);
+        },
+        onLongPressStart: () => {
+          element.classList.add('long-press');
+        },
+        onLongPressEnd: () => {
+          element.classList.remove('long-press');
+        }
       });
+      
+      // 触摸反馈处理器
+      const feedbackHandler = new TouchFeedbackHandler(element, {
+        feedback: true,
+        haptic: true,
+        visual: true,
+        ripple: false // 任务项不需要波纹效果
+      });
+      
+      // 存储处理器引用以便后续清理
+      element._touchHandlers = {
+        swipe: swipeHandler,
+        longPress: longPressHandler,
+        feedback: feedbackHandler
+      };
+      
+      // 为按钮添加触摸反馈
+      const deleteBtn = element.querySelector('.task-delete-btn');
+      const swipeDeleteBtn = element.querySelector('.swipe-delete-btn');
+      
+      if (deleteBtn) {
+        new TouchFeedbackHandler(deleteBtn, {
+          ripple: true,
+          haptic: true
+        });
+      }
+      
+      if (swipeDeleteBtn) {
+        new TouchFeedbackHandler(swipeDeleteBtn, {
+          ripple: true,
+          haptic: true
+        });
+      }
     }
     
     /**
      * 处理滑动删除
      * @param {Element} element - 任务元素
      * @param {string} taskId - 任务ID
+     * @param {number} velocity - 滑动速度
      */
-    handleSwipeDelete(element, taskId) {
+    handleSwipeDelete(element, taskId, velocity = 0) {
+      // 根据滑动速度确定动画时长
+      const animationDuration = Math.max(200, 400 - (velocity * 200));
+      
       // 添加删除动画
       element.style.transform = 'translateX(-100%)';
       element.style.opacity = '0';
-      element.style.transition = 'all var(--duration-normal) var(--ease-out)';
+      element.style.transition = `all ${animationDuration}ms cubic-bezier(0.4, 0.0, 0.2, 1)`;
+      
+      // 触觉反馈
+      if ('vibrate' in navigator) {
+        navigator.vibrate([50, 30, 50]);
+      }
       
       // 延迟删除以显示动画
       setTimeout(() => {
         this.handleDeleteTask(taskId);
-      }, 300);
+      }, animationDuration);
+    }
+    
+    /**
+     * 更新滑动视觉反馈
+     * @param {Element} element - 任务元素  
+     * @param {number} transform - 变换距离
+     * @param {number} deltaX - X轴偏移量
+     */
+    updateSwipeVisualFeedback(element, transform, deltaX) {
+      // 更新滑动操作按钮的可见性
+      const swipeActions = element.querySelector('.task-swipe-actions');
+      if (swipeActions) {
+        const opacity = Math.min(1, Math.abs(transform) / 60);
+        swipeActions.style.opacity = opacity;
+      }
+      
+      // 根据滑动方向更新背景色
+      if (deltaX < -20) {
+        element.style.background = `linear-gradient(90deg, var(--bg-primary) 0%, rgba(239, 68, 68, 0.1) 100%)`;
+      } else if (deltaX > 20) {
+        element.style.background = `linear-gradient(-90deg, var(--bg-primary) 0%, rgba(16, 185, 129, 0.1) 100%)`;
+      } else {
+        element.style.background = '';
+      }
+    }
+    
+    /**
+     * 处理长按事件
+     * @param {string} taskId - 任务ID
+     * @param {Element} element - 任务元素
+     */
+    handleLongPress(taskId, element) {
+      // 长按进入编辑模式
+      const task = this.taskManager.getTaskById(taskId);
+      if (!task) return;
+      
+      const taskTextElement = element.querySelector('.task-text');
+      if (taskTextElement && !taskTextElement.contentEditable) {
+        this.startEditTask(taskId, taskTextElement);
+        
+        // 触觉反馈
+        if ('vibrate' in navigator) {
+          navigator.vibrate([100, 50, 100]);
+        }
+      }
+    }
+    
+    /**
+     * 开始编辑任务
+     * @param {string} taskId - 任务ID
+     * @param {Element} textElement - 文本元素
+     */
+    startEditTask(taskId, textElement) {
+      if (this.currentEditingTask) {
+        this.cancelEditTask();
+      }
+      
+      this.currentEditingTask = taskId;
+      const originalText = textElement.textContent;
+      
+      // 使文本可编辑
+      textElement.contentEditable = true;
+      textElement.classList.add('editing');
+      textElement.focus();
+      
+      // 选中所有文本
+      const range = document.createRange();
+      range.selectNodeContents(textElement);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      
+      // 绑定编辑事件
+      const handleKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.saveEditTask(taskId, textElement);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.cancelEditTask(textElement, originalText);
+        }
+      };
+      
+      const handleBlur = () => {
+        setTimeout(() => {
+          if (document.activeElement !== textElement) {
+            this.saveEditTask(taskId, textElement);
+          }
+        }, 100);
+      };
+      
+      textElement.addEventListener('keydown', handleKeyDown);
+      textElement.addEventListener('blur', handleBlur);
+      
+      // 保存事件处理器引用
+      textElement._editHandlers = {
+        keydown: handleKeyDown,
+        blur: handleBlur,
+        originalText
+      };
+    }
+    
+    /**
+     * 保存编辑的任务
+     * @param {string} taskId - 任务ID
+     * @param {Element} textElement - 文本元素
+     */
+    saveEditTask(taskId, textElement) {
+      const newText = textElement.textContent.trim();
+      
+      if (newText && newText !== textElement._editHandlers.originalText) {
+        const success = this.taskManager.updateTaskText(taskId, newText);
+        if (success) {
+          // 触觉反馈
+          if ('vibrate' in navigator) {
+            navigator.vibrate(20);
+          }
+        }
+      }
+      
+      this.finishEditTask(textElement);
+    }
+    
+    /**
+     * 取消编辑任务
+     * @param {Element} textElement - 文本元素
+     * @param {string} originalText - 原始文本
+     */
+    cancelEditTask(textElement, originalText) {
+      if (textElement && originalText) {
+        textElement.textContent = originalText;
+      }
+      this.finishEditTask(textElement);
+    }
+    
+    /**
+     * 完成编辑任务
+     * @param {Element} textElement - 文本元素
+     */
+    finishEditTask(textElement) {
+      if (!textElement) return;
+      
+      // 清理编辑状态
+      textElement.contentEditable = false;
+      textElement.classList.remove('editing');
+      
+      // 移除事件监听器
+      if (textElement._editHandlers) {
+        textElement.removeEventListener('keydown', textElement._editHandlers.keydown);
+        textElement.removeEventListener('blur', textElement._editHandlers.blur);
+        delete textElement._editHandlers;
+      }
+      
+      this.currentEditingTask = null;
+      this.render();
     }
     
     /**
@@ -854,12 +769,115 @@ document.addEventListener('DOMContentLoaded', function() {
      * @param {Element} element - 任务元素
      */
     resetSwipeState(element) {
-      element.classList.remove('swipe-left', 'swipe-right');
+      element.classList.remove('swipe-left', 'swipe-right', 'swiping');
       element.style.transform = '';
       element.style.transition = '';
       element.style.opacity = '';
+      element.style.background = '';
+      
+      // 重置滑动操作按钮
+      const swipeActions = element.querySelector('.task-swipe-actions');
+      if (swipeActions) {
+        swipeActions.style.opacity = '';
+      }
     }
     
+    /**
+     * 清理任务列表中的触摸处理器
+     * @param {Element} taskList - 任务列表元素
+     */
+    cleanupTaskList(taskList) {
+      // 清理所有任务元素的触摸处理器
+      const taskElements = taskList.querySelectorAll('.task-item');
+      taskElements.forEach(element => {
+        this.cleanupTaskElement(element);
+      });
+      
+      // 清空列表
+      taskList.innerHTML = '';
+    }
+    
+    /**
+     * 清理单个任务元素的触摸处理器
+     * @param {Element} element - 任务元素
+     */
+    cleanupTaskElement(element) {
+      if (element._touchHandlers) {
+        const handlers = element._touchHandlers;
+        
+        // 销毁所有触摸处理器
+        if (handlers.swipe && typeof handlers.swipe.destroy === 'function') {
+          handlers.swipe.destroy();
+        }
+        if (handlers.longPress && typeof handlers.longPress.destroy === 'function') {
+          handlers.longPress.destroy();
+        }
+        if (handlers.feedback && typeof handlers.feedback.destroy === 'function') {
+          handlers.feedback.destroy();
+        }
+        
+        // 清理引用
+        delete element._touchHandlers;
+      }
+      
+      // 清理编辑状态的事件监听器
+      if (element._editHandlers) {
+        const textElement = element.querySelector('.task-text');
+        if (textElement && element._editHandlers) {
+          textElement.removeEventListener('keydown', element._editHandlers.keydown);
+          textElement.removeEventListener('blur', element._editHandlers.blur);
+          delete element._editHandlers;
+        }
+      }
+      
+      // 移除波纹元素
+      const ripples = element.querySelectorAll('.touch-ripple');
+      ripples.forEach(ripple => {
+        if (ripple.parentNode) {
+          ripple.parentNode.removeChild(ripple);
+        }
+      });
+    }
+
+    /**
+     * 清理不活跃的元素（当页面隐藏时调用）
+     */
+    cleanupInactiveElements() {
+      // 清理波纹动画元素
+      const ripples = document.querySelectorAll('.touch-ripple');
+      ripples.forEach(ripple => {
+        if (ripple.parentNode) {
+          ripple.parentNode.removeChild(ripple);
+        }
+      });
+      
+      // 强制垃圾回收（如果可用）
+      if (window.gc) {
+        window.gc();
+      }
+    }
+    
+    /**
+     * 应用程序清理
+     */
+    cleanup() {
+      // 清理所有任务列表
+      this.cleanupTaskList(this.elements.activeTaskList);
+      this.cleanupTaskList(this.elements.completedTaskList);
+      
+      // 清理当前编辑状态
+      if (this.currentEditingTask) {
+        this.currentEditingTask = null;
+      }
+      
+      // 清理任务管理器
+      if (this.taskManager && typeof this.taskManager.cleanup === 'function') {
+        this.taskManager.cleanup();
+      }
+      
+      console.log('TodoApp cleaned up');
+    }
+
     /**
      * HTML转义函数
      * @param {string} text - 原始文本

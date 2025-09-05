@@ -22,10 +22,30 @@ for epic_dir in .claude/epics/*/; do
     [ "$status" != "open" ] && [ -n "$status" ] && continue
 
     # Check dependencies
-    deps=$(grep "^depends_on:" "$task_file" | head -1 | sed 's/^depends_on: *\[//' | sed 's/\]//')
+    deps=$(grep "^depends_on:" "$task_file" | head -1 | sed 's/^depends_on: *\[//' | sed 's/\]//' | sed 's/,/ /g')
 
-    # If no dependencies or empty, task is available
-    if [ -z "$deps" ] || [ "$deps" = "depends_on:" ]; then
+    # Check if task is ready (no dependencies or all dependencies completed)
+    task_ready=true
+
+    if [ -n "$deps" ] && [ "$deps" != "depends_on:" ]; then
+      # Check if all dependencies are completed
+      for dep in $deps; do
+        dep_file="$epic_dir$dep.md"
+        if [ -f "$dep_file" ]; then
+          dep_status=$(grep "^status:" "$dep_file" | head -1 | sed 's/^status: *//')
+          if [ "$dep_status" = "open" ]; then
+            task_ready=false
+            break
+          fi
+        else
+          # Dependency file doesn't exist, consider it as blocking
+          task_ready=false
+          break
+        fi
+      done
+    fi
+
+    if [ "$task_ready" = "true" ]; then
       task_name=$(grep "^name:" "$task_file" | head -1 | sed 's/^name: *//')
       task_num=$(basename "$task_file" .md)
       parallel=$(grep "^parallel:" "$task_file" | head -1 | sed 's/^parallel: *//')

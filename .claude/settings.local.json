@@ -2,7 +2,22 @@
   "permissions": {
     "allow": [
       "mcp__playwright__browser_navigate",
-      "mcp__playwright__browser_install"
+      "mcp__playwright__browser_install",
+      "Bash(find:*)",
+      "Bash(for file in .claude/epics/todo-list/[0-9]*.md)",
+      "Bash(grep:*)",
+      "Bash(done)",
+      "Bash(gh issue edit:*)",
+      "Read(//Users/david2050/AIGC/vibecoding-project/epic-todo-list/**)",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_snapshot",
+      "Read(//dev/**)",
+      "Bash(bash:*)",
+      "WebSearch",
+      "WebFetch(domain:)",
+      "WebFetch(domain:task-coordinator.internal)",
+      "Bash(python:*)"
     ],
     "deny": [],
     "ask": []

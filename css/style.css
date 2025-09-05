@@ -1133,3 +1133,28 @@ body.keyboard-open .empty-state {
     height: 2rem;
   }
 }
+
+/* ===== 编辑模式样式 ===== */
+.task-text.editing {
+  background: var(--primary-light);
+  border: 2px solid var(--primary-color);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  outline: none;
+  cursor: text;
+  animation: editingPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes editingPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+  }
+}
+
+.task-text.editing:focus {
+  animation: none;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3);
+}

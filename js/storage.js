@@ -17,6 +17,9 @@ class StorageManager {
     if (!this.isAvailable) {
       console.warn('LocalStorage not available, using memory storage as fallback');
       this.memoryStorage = new Map();
+      this.maxMemoryItems = 1000; // 内存存储项目数限制
+      this.memoryCleanupInterval = null;
+      this.setupMemoryCleanup();
     }
   }
   
@@ -236,7 +239,7 @@ class StorageManager {
     while (attempts < this.maxRetries) {
       try {
         if (!this.isAvailable) {
-          return this.memoryStorage.get(key) || defaultValue;
+          return this.getMemoryStorage(key) || defaultValue;
         }
         
         const fullKey = this.getFullKey(key);
@@ -302,7 +305,7 @@ class StorageManager {
     while (attempts < this.maxRetries) {
       try {
         if (!this.isAvailable) {
-          this.memoryStorage.set(key, value);
+          this.setMemoryStorage(key, value);
           return true;
         }
         
@@ -532,6 +535,85 @@ class StorageManager {
   }
   
   /**
+   * 设置内存清理机制
+   */
+  setupMemoryCleanup() {
+    // 每分钟检查一次内存使用情况
+    this.memoryCleanupInterval = setInterval(() => {
+      this.cleanupMemoryStorage();
+    }, 60000);
+    
+    // 页面关闭时清理
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', () => {
+        this.cleanup();
+      });
+    }
+  }
+  
+  /**
+   * 清理内存存储
+   */
+  cleanupMemoryStorage() {
+    if (!this.memoryStorage || this.memoryStorage.size <= this.maxMemoryItems) {
+      return;
+    }
+    
+    // 转换为数组以便排序
+    const entries = Array.from(this.memoryStorage.entries());
+    
+    // 按访问时间排序（如果有访问时间）
+    entries.sort((a, b) => {
+      const aTime = a[1]._lastAccessed || 0;
+      const bTime = b[1]._lastAccessed || 0;
+      return aTime - bTime;
+    });
+    
+    // 删除最旧的项目，保留最新的maxMemoryItems个
+    const itemsToDelete = entries.length - this.maxMemoryItems;
+    for (let i = 0; i < itemsToDelete; i++) {
+      this.memoryStorage.delete(entries[i][0]);
+    }
+    
+    console.info(`Memory storage cleanup: removed ${itemsToDelete} oldest items`);
+  }
+  
+  /**
+   * 设置内存存储数据（带限制）
+   * @param {string} key - 存储键
+   * @param {*} value - 数据值
+   */
+  setMemoryStorage(key, value) {
+    // 检查是否需要清理
+    if (this.memoryStorage.size >= this.maxMemoryItems) {
+      this.cleanupMemoryStorage();
+    }
+    
+    // 包装数据，添加访问时间
+    const wrappedValue = {
+      data: value,
+      _lastAccessed: Date.now()
+    };
+    
+    this.memoryStorage.set(key, wrappedValue);
+  }
+  
+  /**
+   * 获取内存存储数据
+   * @param {string} key - 存储键
+   * @returns {*} 存储的数据
+   */
+  getMemoryStorage(key) {
+    const wrapped = this.memoryStorage.get(key);
+    if (wrapped) {
+      // 更新访问时间
+      wrapped._lastAccessed = Date.now();
+      return wrapped.data;
+    }
+    return undefined;
+  }
+
+  /**
    * 导入数据从备份
    * @param {Object} importData - 要导入的数据
    * @returns {boolean} 导入是否成功
@@ -577,6 +659,25 @@ class StorageManager {
       console.error('Failed to import data:', error.message);
       return false;
     }
+  }
+  
+  /**
+   * 销毁存储管理器，清理资源
+   */
+  destroy() {
+    // 清理定时器
+    if (this.memoryCleanupInterval) {
+      clearInterval(this.memoryCleanupInterval);
+      this.memoryCleanupInterval = null;
+    }
+    
+    // 清理内存存储
+    if (this.memoryStorage) {
+      this.memoryStorage.clear();
+      this.memoryStorage = null;
+    }
+    
+    console.log('StorageManager destroyed');
   }
 }
 

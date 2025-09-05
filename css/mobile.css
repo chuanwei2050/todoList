@@ -1,0 +1,422 @@
+/**
+ * 移动端专用样式优化
+ * 专注于触摸交互、性能优化和移动端体验
+ */
+
+/* ===== 移动端专用CSS变量 ===== */
+:root {
+  /* 触摸交互优化 */
+  --touch-feedback-duration: 150ms;
+  --touch-ripple-size: 120%;
+  --touch-scale: 0.95;
+  
+  /* 移动端间距优化 */
+  --mobile-header-padding: 12px;
+  --mobile-content-padding: 16px;
+  --mobile-input-padding: 14px;
+  --mobile-task-padding: 16px;
+  
+  /* 滑动操作 */
+  --swipe-threshold: 40px;
+  --swipe-action-width: 80px;
+  --swipe-resistance: 0.8;
+  
+  /* 键盘适配 */
+  --keyboard-transition-duration: 300ms;
+  --keyboard-header-shrink: 0.7;
+}
+
+/* ===== 触摸交互增强 ===== */
+
+/* 防止触摸时的高亮显示 */
+* {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+/* 允许输入框的文本选择 */
+.task-input,
+.task-text[contenteditable="true"] {
+  -webkit-user-select: auto;
+  -moz-user-select: auto;
+  -ms-user-select: auto;
+  user-select: auto;
+}
+
+/* 触摸设备专用样式 */
+@media (pointer: coarse) {
+  /* 增强触摸反馈 */
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn,
+  .task-checkbox-label {
+    position: relative;
+    overflow: hidden;
+    transition: all var(--touch-feedback-duration) ease;
+  }
+  
+  /* 触摸时的视觉反馈 */
+  .add-task-btn:active,
+  .task-delete-btn:active,
+  .clear-completed-btn:active {
+    transform: scale(var(--touch-scale));
+    transition-duration: 50ms;
+  }
+  
+  /* 波纹效果基础 */
+  .add-task-btn::before,
+  .task-delete-btn::before,
+  .clear-completed-btn::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width var(--duration-normal) ease,
+                height var(--duration-normal) ease,
+                opacity var(--duration-normal) ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+  
+  /* 激活波纹效果 */
+  .add-task-btn.ripple::before,
+  .task-delete-btn.ripple::before,
+  .clear-completed-btn.ripple::before {
+    width: var(--touch-ripple-size);
+    height: var(--touch-ripple-size);
+    opacity: 1;
+  }
+  
+  /* 任务项触摸反馈 */
+  .task-item {
+    transition: background-color var(--touch-feedback-duration) ease;
+  }
+  
+  .task-item:active {
+    background-color: var(--gray-100);
+  }
+  
+  /* 复选框触摸优化 */
+  .task-checkbox-label {
+    padding: var(--space-2);
+    margin: calc(var(--space-2) * -1);
+    border-radius: var(--radius-base);
+    transition: background-color var(--touch-feedback-duration) ease;
+  }
+  
+  .task-checkbox-label:active {
+    background-color: var(--primary-light);
+  }
+}
+
+/* ===== 滑动手势增强 ===== */
+
+/* 滑动操作容器 */
+.task-item {
+  position: relative;
+  transform-origin: center;
+  will-change: transform;
+}
+
+/* 滑动时的视觉反馈 */
+.task-item.swiping {
+  z-index: 10;
+  transition: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 左滑删除状态 */
+.task-item.swipe-left {
+  background: linear-gradient(
+    90deg, 
+    var(--bg-primary) 0%, 
+    var(--danger-light) 100%
+  );
+}
+
+.task-item.swipe-left .task-swipe-actions {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* 右滑完成状态 */
+.task-item.swipe-right {
+  background: linear-gradient(
+    -90deg, 
+    var(--bg-primary) 0%, 
+    var(--success-light) 100%
+  );
+}
+
+/* 滑动操作按钮容器 */
+.task-swipe-actions {
+  position: absolute;
+  top: 0;
+  right: calc(var(--swipe-action-width) * -1);
+  width: var(--swipe-action-width);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--danger-color);
+  opacity: 0;
+  transform: translateX(20px);
+  transition: all var(--duration-fast) ease;
+  z-index: 1;
+}
+
+/* 滑动删除按钮 */
+.swipe-delete-btn {
+  background: none;
+  border: none;
+  color: white;
+  font-size: var(--font-size-xl);
+  padding: var(--space-3);
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--touch-feedback-duration) ease;
+}
+
+.swipe-delete-btn:active {
+  transform: scale(1.1);
+}
+
+/* ===== 长按反馈优化 ===== */
+
+.task-item.long-press {
+  animation: longPressWave 0.6s ease-out;
+  background: var(--primary-light);
+  transform: scale(1.02);
+}
+
+@keyframes longPressWave {
+  0% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 15px rgba(37, 99, 235, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+}
+
+/* ===== 键盘弹出优化 ===== */
+
+/* 键盘弹出时的整体布局调整 */
+body.keyboard-open {
+  height: 100vh;
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+}
+
+body.keyboard-open .app-container {
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* 键盘弹出时的头部优化 */
+body.keyboard-open .app-header {
+  padding: var(--mobile-header-padding) 0;
+  transition: all var(--keyboard-transition-duration) ease;
+}
+
+body.keyboard-open .app-title {
+  font-size: calc(var(--font-size-2xl) * var(--keyboard-header-shrink));
+  margin-bottom: var(--space-1);
+  transition: all var(--keyboard-transition-duration) ease;
+}
+
+body.keyboard-open .app-subtitle {
+  display: none;
+}
+
+body.keyboard-open .app-footer {
+  display: none;
+}
+
+/* 键盘弹出时的输入区域优化 */
+body.keyboard-open .task-input-section {
+  padding: var(--mobile-input-padding);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* 键盘弹出时的任务列表优化 */
+body.keyboard-open .task-lists-section {
+  gap: var(--space-3);
+  flex: 1;
+  overflow-y: auto;
+}
+
+body.keyboard-open .task-content {
+  padding: var(--space-3) var(--mobile-task-padding);
+  min-height: 52px;
+}
+
+/* ===== 横竖屏适配优化 ===== */
+
+/* 横屏模式下的紧凑布局 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-container {
+    gap: var(--space-2);
+  }
+  
+  .app-header {
+    padding: var(--space-2) 0;
+  }
+  
+  .app-title {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-1);
+  }
+  
+  .app-subtitle,
+  .app-footer {
+    display: none;
+  }
+  
+  .task-input-section {
+    padding: var(--space-3);
+  }
+  
+  .task-input-container {
+    gap: var(--space-2);
+  }
+  
+  .task-input {
+    padding: var(--space-2) var(--space-3);
+    min-height: 40px;
+  }
+  
+  .add-task-btn {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .task-content {
+    padding: var(--space-2) var(--space-4);
+    min-height: 48px;
+  }
+  
+  .task-list-title {
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--font-size-base);
+  }
+  
+  .empty-state {
+    padding: var(--space-4);
+  }
+  
+  .empty-message {
+    font-size: var(--font-size-base);
+  }
+  
+  .empty-hint {
+    font-size: var(--font-size-xs);
+  }
+}
+
+/* ===== 性能优化 ===== */
+
+/* 开启硬件加速的元素 */
+.task-item,
+.add-task-btn,
+.task-delete-btn,
+.clear-completed-btn,
+.task-input {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
+/* 滑动时的优化 */
+.task-item.swiping {
+  will-change: transform, opacity;
+}
+
+/* 动画性能优化 */
+.task-item.task-adding,
+.task-item.task-removing,
+.task-item.task-completing,
+.task-item.task-uncompleting {
+  will-change: transform, opacity, background-color;
+}
+
+/* ===== 可访问性增强 (移动端) ===== */
+
+/* 增强焦点指示器 */
+.task-input:focus,
+.add-task-btn:focus,
+.task-delete-btn:focus,
+.clear-completed-btn:focus {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+/* 语音控制和屏幕阅读器优化 */
+.task-swipe-actions[aria-hidden="true"] {
+  display: none;
+}
+
+/* 减少动画的设置也适用于移动端 */
+@media (prefers-reduced-motion: reduce) {
+  .task-item,
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn {
+    transition: none !important;
+    animation: none !important;
+    will-change: auto;
+  }
+  
+  .task-item.swiping {
+    transition: none !important;
+  }
+}
+
+/* ===== 移动端调试辅助 ===== */
+@media (max-width: 768px) {
+  /* 调试模式：显示触摸区域边界 */
+  .debug-touch .add-task-btn,
+  .debug-touch .task-delete-btn,
+  .debug-touch .clear-completed-btn,
+  .debug-touch .task-checkbox-label {
+    outline: 1px dashed var(--primary-color);
+  }
+  
+  /* 调试模式：显示最小触摸目标 */
+  .debug-touch [class*="btn"]::after,
+  .debug-touch .task-checkbox-label::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    border: 1px dashed rgba(255, 0, 0, 0.3);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+}

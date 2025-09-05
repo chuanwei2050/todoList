@@ -24,13 +24,6 @@ for epic_dir in .claude/epics/*/; do
     deps=$(grep "^depends_on:" "$task_file" | head -1 | sed 's/^depends_on: *\[//' | sed 's/\]//' | sed 's/,/ /g')
 
     if [ -n "$deps" ] && [ "$deps" != "depends_on:" ]; then
-      task_name=$(grep "^name:" "$task_file" | head -1 | sed 's/^name: *//')
-      task_num=$(basename "$task_file" .md)
-
-      echo "⏸️ Task #$task_num - $task_name"
-      echo "   Epic: $epic_name"
-      echo "   Blocked by: [$deps]"
-
       # Check status of dependencies
       open_deps=""
       for dep in $deps; do
@@ -41,9 +34,18 @@ for epic_dir in .claude/epics/*/; do
         fi
       done
 
-      [ -n "$open_deps" ] && echo "   Waiting for:$open_deps"
-      echo ""
-      ((found++))
+      # Only show as blocked if there are actually open dependencies
+      if [ -n "$open_deps" ]; then
+        task_name=$(grep "^name:" "$task_file" | head -1 | sed 's/^name: *//')
+        task_num=$(basename "$task_file" .md)
+
+        echo "⏸️ Task #$task_num - $task_name"
+        echo "   Epic: $epic_name"
+        echo "   Blocked by: [$deps]"
+        echo "   Waiting for:$open_deps"
+        echo ""
+        ((found++))
+      fi
     fi
   done
 done

@@ -838,6 +838,42 @@ class TaskManager {
       };
     }
   }
+  
+  /**
+   * 清理任务管理器资源
+   */
+  cleanup() {
+    // 清理自动保存定时器
+    if (this.autoSaveTimer) {
+      clearTimeout(this.autoSaveTimer);
+      this.autoSaveTimer = null;
+    }
+    
+    // 清理事件监听器
+    this.eventListeners = {
+      taskAdded: [],
+      taskUpdated: [],
+      taskDeleted: [],
+      taskCompleted: [],
+      dataLoaded: [],
+      dataExported: [],
+      dataImported: []
+    };
+    
+    // 最后保存一次数据
+    try {
+      this.saveToStorage(true);
+    } catch (error) {
+      console.warn('Failed to save data during cleanup:', error);
+    }
+    
+    // 清理任务数组和状态
+    this.tasks = [];
+    this.appState = null;
+    this.isInitialized = false;
+    
+    console.log('TaskManager cleaned up');
+  }
 }
 
 // 导出到全局对象

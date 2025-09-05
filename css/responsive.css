@@ -1,0 +1,499 @@
+/**
+ * 响应式设计断点管理
+ * 专门管理不同屏幕尺寸下的布局适配
+ */
+
+/* ===== 响应式断点变量 ===== */
+:root {
+  /* 断点定义 */
+  --bp-xs: 320px;   /* 极小屏手机 */
+  --bp-sm: 480px;   /* 标准手机 */
+  --bp-md: 768px;   /* 大屏手机/小平板 */
+  --bp-lg: 1024px;  /* 平板/小桌面 */
+  --bp-xl: 1280px;  /* 桌面 */
+  --bp-2xl: 1536px; /* 大屏桌面 */
+  
+  /* 容器最大宽度 */
+  --container-xs: 100%;
+  --container-sm: 100%;
+  --container-md: 100%;
+  --container-lg: 800px;
+  --container-xl: 900px;
+  --container-2xl: 1000px;
+  
+  /* 响应式字体大小 */
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.375vw, 1rem);
+  --text-base: clamp(1rem, 0.9rem + 0.5vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.625vw, 1.25rem);
+  --text-xl: clamp(1.25rem, 1.1rem + 0.75vw, 1.5rem);
+  --text-2xl: clamp(1.5rem, 1.3rem + 1vw, 1.875rem);
+  --text-3xl: clamp(1.875rem, 1.6rem + 1.375vw, 2.25rem);
+  
+  /* 响应式间距 */
+  --space-fluid-xs: clamp(0.25rem, 0.2rem + 0.25vw, 0.5rem);
+  --space-fluid-sm: clamp(0.5rem, 0.4rem + 0.5vw, 1rem);
+  --space-fluid-md: clamp(1rem, 0.8rem + 1vw, 2rem);
+  --space-fluid-lg: clamp(2rem, 1.5rem + 2.5vw, 4rem);
+  --space-fluid-xl: clamp(3rem, 2rem + 5vw, 6rem);
+}
+
+/* ===== 基础容器响应式 ===== */
+
+.app-container {
+  width: min(100% - var(--mobile-padding) * 2, var(--container-lg));
+  margin-inline: auto;
+  padding-inline: var(--mobile-padding);
+}
+
+/* ===== 极小屏设备 (320px 及以下) ===== */
+@media (max-width: 320px) {
+  :root {
+    /* 紧凑间距 */
+    --mobile-padding: 8px;
+    --mobile-gap: 8px;
+    --mobile-task-padding: 12px;
+  }
+  
+  .app-container {
+    padding: var(--space-2);
+    gap: var(--space-3);
+    min-width: 320px;
+  }
+  
+  /* 头部紧凑化 */
+  .app-header {
+    padding: var(--space-3) 0;
+  }
+  
+  .app-title {
+    font-size: var(--text-lg);
+    margin-bottom: var(--space-1);
+  }
+  
+  .app-subtitle {
+    font-size: var(--text-xs);
+  }
+  
+  /* 输入区域优化 */
+  .task-input-section {
+    padding: var(--space-3);
+    border-radius: var(--radius-base);
+  }
+  
+  .task-input-container {
+    gap: var(--space-2);
+  }
+  
+  .task-input {
+    font-size: var(--text-sm);
+    padding: var(--space-2) var(--space-3);
+    min-height: var(--touch-target-min);
+  }
+  
+  .add-task-btn {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    font-size: var(--text-base);
+    flex-shrink: 0;
+  }
+  
+  /* 任务列表紧凑化 */
+  .task-list-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    font-size: var(--text-sm);
+  }
+  
+  .task-count {
+    align-self: flex-end;
+    font-size: var(--text-xs);
+    padding: 2px var(--space-2);
+  }
+  
+  .task-content {
+    padding: var(--space-3);
+    min-height: 50px;
+  }
+  
+  .task-checkbox {
+    width: 16px;
+    height: 16px;
+  }
+  
+  .task-text {
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+  
+  .task-delete-btn {
+    font-size: var(--text-base);
+    min-height: 36px;
+    min-width: 36px;
+    padding: var(--space-1);
+  }
+  
+  /* 空状态优化 */
+  .empty-state {
+    padding: var(--space-6) var(--space-3);
+  }
+  
+  .empty-message {
+    font-size: var(--text-base);
+  }
+  
+  .empty-hint {
+    font-size: var(--text-xs);
+  }
+  
+  /* 底部信息紧凑化 */
+  .app-footer {
+    padding: var(--space-4) 0;
+  }
+  
+  .footer-text {
+    font-size: var(--text-xs);
+    padding: 0 var(--space-2);
+  }
+  
+  .footer-text kbd {
+    padding: 1px var(--space-1);
+    font-size: 10px;
+  }
+}
+
+/* ===== 小屏手机 (321px - 480px) ===== */
+@media (min-width: 321px) and (max-width: 480px) {
+  :root {
+    --mobile-padding: 12px;
+    --mobile-gap: 10px;
+    --mobile-task-padding: 14px;
+  }
+  
+  .app-container {
+    padding: var(--space-3);
+    gap: var(--space-4);
+  }
+  
+  .app-title {
+    font-size: var(--text-2xl);
+  }
+  
+  .task-input-section {
+    padding: var(--space-4);
+  }
+  
+  .task-content {
+    padding: var(--space-4);
+    min-height: 56px;
+  }
+  
+  .task-checkbox {
+    width: 18px;
+    height: 18px;
+  }
+  
+  .task-text {
+    font-size: var(--text-base);
+  }
+  
+  .task-delete-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  
+  .task-list-title {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-base);
+  }
+  
+  .empty-state {
+    padding: var(--space-8) var(--space-4);
+  }
+}
+
+/* ===== 大屏手机 (481px - 768px) ===== */
+@media (min-width: 481px) and (max-width: 768px) {
+  :root {
+    --mobile-padding: 16px;
+  }
+  
+  .app-container {
+    padding: var(--space-4);
+    gap: var(--space-5);
+    max-width: var(--container-md);
+  }
+  
+  .task-input {
+    min-height: var(--touch-target-min);
+    padding: var(--space-3) var(--space-4);
+  }
+  
+  .add-task-btn {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+  
+  /* 开始显示更多内容 */
+  .app-subtitle {
+    display: block;
+  }
+  
+  .footer-text {
+    font-size: var(--text-sm);
+  }
+}
+
+/* ===== 平板竖屏 (769px - 1024px) ===== */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-container {
+    padding: var(--space-5);
+    gap: var(--space-6);
+    max-width: var(--container-lg);
+  }
+  
+  /* 平板上可以显示更宽松的布局 */
+  .task-input-section {
+    padding: var(--space-6);
+  }
+  
+  .task-input {
+    font-size: var(--text-lg);
+    padding: var(--space-4) var(--space-5);
+  }
+  
+  .add-task-btn {
+    width: 3rem;
+    height: 3rem;
+    font-size: var(--text-xl);
+  }
+  
+  .task-content {
+    padding: var(--space-5) var(--space-6);
+    min-height: 64px;
+  }
+  
+  .task-text {
+    font-size: var(--text-lg);
+  }
+  
+  .task-list-title {
+    padding: var(--space-4) var(--space-6);
+    font-size: var(--text-xl);
+  }
+  
+  /* 平板上任务项可以有悬停效果 */
+  .task-item:hover {
+    background-color: var(--gray-50);
+  }
+}
+
+/* ===== 桌面屏幕 (1025px 及以上) ===== */
+@media (min-width: 1025px) {
+  .app-container {
+    padding: var(--space-6) var(--space-4);
+    max-width: var(--container-lg);
+  }
+  
+  .task-input-section {
+    padding: var(--space-8);
+  }
+  
+  .task-input {
+    font-size: var(--text-lg);
+    padding: var(--space-4) var(--space-5);
+  }
+  
+  .add-task-btn {
+    width: 3rem;
+    height: 3rem;
+    font-size: var(--text-xl);
+  }
+  
+  /* 桌面端完整的交互效果 */
+  .add-task-btn:hover,
+  .task-delete-btn:hover,
+  .clear-completed-btn:hover {
+    transform: translateY(-1px);
+  }
+  
+  /* 桌面端任务项可以有更丰富的效果 */
+  .task-item:hover {
+    background-color: var(--gray-50);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+/* ===== 大屏桌面 (1281px 及以上) ===== */
+@media (min-width: 1281px) {
+  .app-container {
+    max-width: var(--container-xl);
+    padding: var(--space-8) var(--space-6);
+  }
+  
+  /* 大屏幕上可以显示更多信息 */
+  .task-meta {
+    opacity: 1;
+  }
+  
+  .footer-text {
+    font-size: var(--text-base);
+  }
+}
+
+/* ===== 超大屏幕 (1537px 及以上) ===== */
+@media (min-width: 1537px) {
+  .app-container {
+    max-width: var(--container-2xl);
+  }
+  
+  /* 超大屏幕上可以考虑多列布局 */
+  .task-lists-section {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+  }
+  
+  .task-list-container:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===== 高度受限设备优化 ===== */
+
+/* 横屏手机 (高度 < 500px) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .app-container {
+    gap: var(--space-2);
+  }
+  
+  .app-header {
+    padding: var(--space-2) 0;
+  }
+  
+  .app-title {
+    font-size: var(--text-lg);
+    margin-bottom: var(--space-1);
+  }
+  
+  .app-subtitle,
+  .app-footer {
+    display: none;
+  }
+  
+  .task-input-section {
+    padding: var(--space-3);
+  }
+  
+  .task-input {
+    padding: var(--space-2) var(--space-3);
+    min-height: 40px;
+  }
+  
+  .add-task-btn {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .task-content {
+    padding: var(--space-2) var(--space-4);
+    min-height: 48px;
+  }
+  
+  .empty-state {
+    padding: var(--space-4);
+  }
+}
+
+/* ===== 容器查询支持 (未来增强) ===== */
+@supports (container-type: inline-size) {
+  .app-container {
+    container-type: inline-size;
+  }
+  
+  /* 基于容器宽度的响应式 */
+  @container (max-width: 400px) {
+    .task-list-title {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  
+  @container (min-width: 600px) {
+    .task-input {
+      font-size: var(--text-lg);
+    }
+  }
+}
+
+/* ===== 动态视口单位支持 ===== */
+@supports (height: 100dvh) {
+  body.keyboard-open {
+    height: 100dvh;
+  }
+}
+
+/* ===== 用户偏好适配 ===== */
+
+/* 减少动画 */
+@media (prefers-reduced-motion: reduce) {
+  .app-container,
+  .task-item,
+  .task-input,
+  .add-task-btn {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* 高对比度模式 */
+@media (prefers-contrast: high) {
+  .task-item {
+    border: 1px solid var(--gray-400);
+  }
+  
+  .task-input {
+    border-width: 2px;
+  }
+}
+
+/* 深色模式支持 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: #1f2937;
+    --bg-secondary: #111827;
+    --text-primary: #f9fafb;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --border-color: #374151;
+    --border-hover: #4b5563;
+  }
+}
+
+/* ===== 打印样式 ===== */
+@media print {
+  .app-container {
+    max-width: 100%;
+    padding: 1rem;
+    box-shadow: none;
+  }
+  
+  .add-task-btn,
+  .task-delete-btn,
+  .clear-completed-btn,
+  .app-footer {
+    display: none !important;
+  }
+  
+  .task-item {
+    break-inside: avoid;
+    margin-bottom: 0.5rem;
+  }
+  
+  .task-text {
+    color: black !important;
+  }
+}
