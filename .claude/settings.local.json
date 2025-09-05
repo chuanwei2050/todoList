@@ -17,7 +17,8 @@
       "WebSearch",
       "WebFetch(domain:)",
       "WebFetch(domain:task-coordinator.internal)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(git add:*)"
     ],
     "deny": [],
     "ask": []

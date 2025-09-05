@@ -1,12 +1,13 @@
 ---
 name: todo-list
-status: in-progress
+status: completed
 created: 2025-09-04T08:06:46Z
-progress: 37%
-updated: 2025-09-05T05:13:18Z
+progress: 100%
+updated: 2025-09-05T06:13:12Z
+completed: 2025-09-05T06:13:12Z
 prd: .claude/prds/todo-list.md
 github: https://github.com/chuanwei2050/todoList/issues/1
-last_sync: 2025-09-05T04:00:15Z
+last_sync: 2025-09-05T06:24:01Z
 ---
 
 # Epic: todo-list

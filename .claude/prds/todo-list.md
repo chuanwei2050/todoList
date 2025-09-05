@@ -1,7 +1,7 @@
 ---
 name: todo-list
 description: 简单快捷的个人日常任务管理Web应用MVP
-status: backlog
+status: completed
 created: 2025-09-04T08:02:58Z
 ---
 
